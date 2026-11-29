@@ -78,7 +78,7 @@ export function ico(name, { size = 20, cls = '' } = {}) {
 
 export const viewIcons = {
   ship:'ship', today:'home', notes:'book', lochart:'droplet', equip:'tools', handover:'clipboard', orders:'box', plan:'calendar',
-  alerts:'bell', pms:'checklist', rhrs:'clock', perf:'trend', dg:'generator', fuel:'fuel',
+  alerts:'bell', pms:'checklist', rhrs:'clock', perf:'trend', aconis:'trend', dg:'generator', fuel:'fuel',
   oil:'flask', tanks:'tank', lube:'droplet', reefer:'snowflake', log:'clipboard', bwm:'gauge',
   sync:'sync', more:'more', urgency:'alert', icons:'box', biolab:'biolab-mark', 'plan/priorities':'flag',
 };
@@ -120,7 +120,7 @@ export function decorateIcons(root, view) {
     const name = groupIcons[group] || (heading.tagName === 'H1' ? viewIcons[view] : labelIcon(heading.textContent)) || viewIcons[view] || 'clipboard';
     insertIcon(heading, name, heading.tagName === 'H1' ? 24 : 17);
   });
-  root.querySelectorAll('button, label.btn').forEach(button => {
+  root.querySelectorAll('button:not(.aconis-tag, [data-act="aconis-page"]), label.btn').forEach(button => {
     if (button.querySelector(':scope > .ico')) return;
     const { act = '', k, t, m } = button.dataset;
     const label = button.textContent.trim();

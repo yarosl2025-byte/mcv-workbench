@@ -8,6 +8,7 @@ import * as EQ from './equip.js';
 import * as HO from './handover.js';
 import * as ORD from './orders.js';
 import * as FC from './fuelco.js';
+import * as ACONIS from './aconis.js';
 
 import { priorityLevels, levels, taskColor, urgencyBadge, urgencyChips, urgencyOf, urgencySettings } from './urgency.js';
 import { decorateIcons, ico } from './icons.js';
@@ -16,7 +17,7 @@ import * as PREVIEW from './preview-views.js';
 import * as SHIP from './ship.js';
 import { downloadView, exportBar } from './exportx.js';
 
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const TASK_PRIORITIES = localized(() => ({ urgent: tr("s1"), medium: tr("s2"), later: tr("s3"), '': tr("s4") }));
 const PRIORITY_ORDER = Object.keys(TASK_PRIORITIES);
 const LEGACY_PRIORITY = { 1: 'medium', 2: 'medium', 3: 'later', 4: '' }; // 'urgent' is only ever set by hand
@@ -39,7 +40,7 @@ const REP = localized(() => ({ '': tr("s21"), daily: tr("s22"), weekly: tr("s23"
 const DOW = localized(() => ([tr("s25"), tr("s26"), tr("s27"), tr("s28"), tr("s29"), tr("s30"), tr("s31")]));
 const MON = localized(() => ([tr("s32"), tr("s33"), tr("s34"), tr("s35"), tr("s36"), tr("s37"), tr("s38"), tr("s39"), tr("s40"), tr("s41"), tr("s42"), tr("s43")]));
 const MON1 = localized(() => ([tr("s44"), tr("s45"), tr("s46"), tr("s47"), tr("s48"), tr("s49"), tr("s50"), tr("s51"), tr("s52"), tr("s53"), tr("s54"), tr("s55")]));
-const VIEWS = ['ship', 'today', 'plan', 'alerts', 'pms', 'rhrs', 'perf', 'tanks', 'lube', 'reefer', 'log', 'bwm', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders', 'sync', 'more', 'urgency', 'icons', 'biolab'];
+const VIEWS = ['ship', 'today', 'plan', 'alerts', 'pms', 'rhrs', 'perf', 'tanks', 'lube', 'reefer', 'log', 'bwm', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders', 'aconis', 'sync', 'more', 'urgency', 'icons', 'biolab'];
 
 const S = { tasks: new Map(), sources: [], feed: [], settings: {}, loaded: false, taskPriority: null,
   view: 'today', urgency: '', mode: 'week', off: 0, sel: null, cat: '', q: '', hideDone: true, mOff: 0, rolled: false, edit: null, undo: null,
@@ -71,6 +72,7 @@ HO.init({ S, today, uid, esc, render, refresh: requestRender, toast, put,
   attachments: { html: attHtml, open: openAtt, store: storeAttachment } });
 ORD.init({ S, esc, render, refresh: requestRender, toast });
 FC.init({ S, render: () => render() });
+ACONIS.init({ esc, render: () => render(), decorate: el => decorateIcons(el, 'aconis') });
 ENG.init({ S, render: () => render(), refresh: () => requestRender(), toast: (m, p) => toast(m, p), put: (a, b) => put(a, b), feed: t => feed(t), openTask: (title, note) => { openEd(null); const f = $('#edf'); if (f) { f.title.value = title; f.note.value = note } } });
 
 /* ---------- data ---------- */
@@ -735,6 +737,7 @@ function vMore() {
    ${it('#pms', 'PMS Workboard', tr("s574"))}
    ${it('#notes', tr("s575"), tr("s576"))}
    ${it('#perf', 'ME performance', tr("s577"))}
+   ${it('#aconis', 'ACONIS', 'Trends and alarms')}
    ${it('#equip', tr("s578"), tr("s579"))}
    ${it('#handover', tr('ho.name'), tr('ho.more'))}
    ${it('#orders', tr('ord.name'), tr('ord.more'))}
@@ -897,11 +900,11 @@ function render(keepEdits = false) {
     ? [active.selectionStart, active.selectionEnd, active.selectionDirection, active.scrollTop, active.scrollLeft] : [];
   const drafts = keepEdits ? [...m.querySelectorAll('input,textarea,select')]
     .filter(el => uncommitted.has(el)).map(el => [focusSel(el), el.value, el.checked]).filter(([key]) => key) : [];
-  m.innerHTML = { plan: vPlan, alerts: vAlerts, tanks: vTanks, lube: vLube, log: vLog, rhrs: vRhrs, reefer: vReefer, pms: vPms, perf: vPerf, bwm: vBwm, sync: vSync, more: vMore, ...ENG.VIEWS, ...EQ.VIEWS, ...HO.VIEWS, ...ORD.VIEWS, ...FC.VIEWS, ...SHIP.VIEWS, ...PREVIEW.VIEWS }[S.view]?.() ?? vToday();
+  m.innerHTML = { plan: vPlan, alerts: vAlerts, tanks: vTanks, lube: vLube, log: vLog, rhrs: vRhrs, reefer: vReefer, pms: vPms, perf: vPerf, bwm: vBwm, sync: vSync, more: vMore, ...ENG.VIEWS, ...EQ.VIEWS, ...HO.VIEWS, ...ORD.VIEWS, ...FC.VIEWS, ...ACONIS.VIEWS, ...SHIP.VIEWS, ...PREVIEW.VIEWS }[S.view]?.() ?? vToday();
   m.insertAdjacentHTML('afterbegin', exportBar(S.view, m, tr('xl.btn')));
   decorateIcons(m, S.view);
   if (S.view === 'handover') hydrateAtt('#ho-attachments');
-  document.querySelectorAll('[data-v]').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view || (a.hasAttribute('data-more') && ['alerts', 'bwm', 'sync', 'log', 'rhrs', 'pms', 'perf', 'reefer', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders'].includes(S.view)) ? 'page' : 'false'));
+  document.querySelectorAll('[data-v]').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view || (a.hasAttribute('data-more') && ['alerts', 'bwm', 'sync', 'log', 'rhrs', 'pms', 'perf', 'reefer', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders', 'aconis'].includes(S.view)) ? 'page' : 'false'));
   const c = counts(), n = c.over + c.inbox + c.stale; document.querySelectorAll('[data-cnt]').forEach(x => { x.hidden = !n; x.textContent = n });
   const st = db.status;
   if (isBiolab()) {
@@ -970,7 +973,7 @@ matchMedia('(max-width:760px)').addEventListener('change', () => { if (S.view ==
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act;
-  if (ENG.onClick(a, el, e) || EQ.onClick(a, el, e) || HO.onClick(a, el) || ORD.onClick(a, el) || FC.onClick(a, el, e)) return;
+  if (ENG.onClick(a, el, e) || EQ.onClick(a, el, e) || HO.onClick(a, el) || ORD.onClick(a, el) || FC.onClick(a, el, e) || ACONIS.onClick(a, el)) return;
   if (a === 'language') {
     const saved = setLanguage(el.dataset.k);
     load();
@@ -1121,7 +1124,7 @@ document.addEventListener('input', e => {
     $('#palette-custom .palette-samples').children[Number(colorIndex)].style.setProperty('--u-color', e.target.value);
     return;
   }
-  if (ENG.onInput(e) || EQ.onInput(e) || HO.onInput(e) || ORD.onInput(e) || FC.onInput(e)) return;
+  if (ENG.onInput(e) || EQ.onInput(e) || HO.onInput(e) || ORD.onInput(e) || FC.onInput(e) || ACONIS.onInput(e)) return;
   if (updateInput(e.target)) return;
   const ds = e.target.dataset || {};
   if (ds.sc) { const D = S.scDraft; if (ds.i != null) D[ds.sc][+ds.i] = e.target.value; else D[ds.sc] = e.target.value }
@@ -1129,7 +1132,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const field = e.target;
-  if (HO.onChange(e) || ORD.onChange(e)) return;
+  if (HO.onChange(e) || ORD.onChange(e) || ACONIS.onChange(e)) return;
   if (ENG.onChange?.(e) || EQ.onChange?.(e) || FC.onChange(e) || updateInput(field)) { requestRender(field); return }
   const { id, value } = field;
   if (id === 'pmresp') S.pmResp = value;
