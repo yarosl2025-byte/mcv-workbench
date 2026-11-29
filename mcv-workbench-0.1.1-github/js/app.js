@@ -5,6 +5,7 @@ import * as T from './tanks.js';
 import * as RR from './rhrs.js';
 import * as ENG from './eng.js';
 import * as EQ from './equip.js';
+import * as HO from './handover.js';
 import * as FC from './fuelco.js';
 
 import { priorityLevels, levels, taskColor, urgencyBadge, urgencyChips, urgencyOf, urgencySettings } from './urgency.js';
@@ -14,7 +15,7 @@ import * as PREVIEW from './preview-views.js';
 import * as SHIP from './ship.js';
 import { downloadView, exportBar } from './exportx.js';
 
-const VERSION = '0.8.1';
+const VERSION = '0.9.0';
 const TASK_PRIORITIES = localized(() => ({ urgent: tr("s1"), medium: tr("s2"), later: tr("s3"), '': tr("s4") }));
 const PRIORITY_ORDER = Object.keys(TASK_PRIORITIES);
 const LEGACY_PRIORITY = { 1: 'medium', 2: 'medium', 3: 'later', 4: '' }; // 'urgent' is only ever set by hand
@@ -37,7 +38,7 @@ const REP = localized(() => ({ '': tr("s21"), daily: tr("s22"), weekly: tr("s23"
 const DOW = localized(() => ([tr("s25"), tr("s26"), tr("s27"), tr("s28"), tr("s29"), tr("s30"), tr("s31")]));
 const MON = localized(() => ([tr("s32"), tr("s33"), tr("s34"), tr("s35"), tr("s36"), tr("s37"), tr("s38"), tr("s39"), tr("s40"), tr("s41"), tr("s42"), tr("s43")]));
 const MON1 = localized(() => ([tr("s44"), tr("s45"), tr("s46"), tr("s47"), tr("s48"), tr("s49"), tr("s50"), tr("s51"), tr("s52"), tr("s53"), tr("s54"), tr("s55")]));
-const VIEWS = ['ship', 'today', 'plan', 'alerts', 'pms', 'rhrs', 'perf', 'tanks', 'lube', 'reefer', 'log', 'bwm', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'sync', 'more', 'urgency', 'icons', 'biolab'];
+const VIEWS = ['ship', 'today', 'plan', 'alerts', 'pms', 'rhrs', 'perf', 'tanks', 'lube', 'reefer', 'log', 'bwm', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'sync', 'more', 'urgency', 'icons', 'biolab'];
 
 const S = { tasks: new Map(), sources: [], feed: [], settings: {}, loaded: false, taskPriority: null,
   view: 'today', urgency: '', mode: 'week', off: 0, sel: null, cat: '', q: '', hideDone: true, mOff: 0, rolled: false, edit: null, undo: null,
@@ -65,6 +66,8 @@ const uid = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).
 PREVIEW.init({ tasks: live, esc });
 SHIP.init({ today, add, diff, pmsJobs, tasks: live });
 EQ.init({ S, render: () => render(), refresh: () => requestRender(), toast: (m, p) => toast(m, p), put: (a, b) => put(a, b) });
+HO.init({ S, today, uid, esc, render, refresh: requestRender, toast, put,
+  attachments: { html: attHtml, open: openAtt, store: storeAttachment } });
 FC.init({ S, render: () => render() });
 ENG.init({ S, render: () => render(), refresh: () => requestRender(), toast: (m, p) => toast(m, p), put: (a, b) => put(a, b), feed: t => feed(t), openTask: (title, note) => { openEd(null); const f = $('#edf'); if (f) { f.title.value = title; f.note.value = note } } });
 
@@ -731,6 +734,7 @@ function vMore() {
    ${it('#notes', tr("s575"), tr("s576"))}
    ${it('#perf', 'ME performance', tr("s577"))}
    ${it('#equip', tr("s578"), tr("s579"))}
+   ${it('#handover', tr('ho.name'), tr('ho.more'))}
    ${it('#fuelco', language() === 'ru' ? 'Переход на другое топливо' : 'Fuel changeover', language() === 'ru' ? 'Время перехода HFO → LSFO' : 'HFO → LSFO changeover time')}
    ${it('#lochart', tr("s580"), tr("s581"))}
    ${it('#oil', tr("s582"), tr("s583"))}
@@ -759,17 +763,19 @@ async function shrinkImage(file) {
     return blob && blob.size < file.size ? blob : file;
   } catch (e) { return file }
 }
-function attHtml(t) {
+function attHtml(t, prefix = 'att') {
+  const task = prefix === 'att';
   const L = t.att || [];
-  return `<fieldset class="att"><legend>${tr('att.title')}</legend>${L.map(a => `<div class="att-row">${/^image\//.test(a.type) ? `<img class="att-th" alt="" data-aid="${esc(a.id)}">` : ico('file', { size: 22 })}<button type="button" class="att-name" data-act="attopen" data-k="${esc(a.id)}">${esc(a.name)}</button><span class="small">${fmtSize(a.size)}</span><button type="button" class="btn ghost att-x" data-act="attdel" data-k="${esc(a.id)}" aria-label="${tr('att.remove')}">${ico('close', { size: 16 })}</button></div>`).join('')}
-  <label class="btn att-add">${ico('upload', { size: 16 })} ${tr('att.add')}<input type="file" id="attin" multiple hidden></label><div class="small">${tr('att.note')}</div></fieldset>`;
+  return `<fieldset class="att"><legend>${tr('att.title')}</legend>${L.map(a => `<div class="att-row">${/^image\//.test(a.type) ? `<img class="att-th" alt="" data-aid="${esc(a.id)}">` : ico('file', { size: 22 })}<button type="button" class="att-name" data-act="${task ? 'attopen' : prefix + '-open'}" data-k="${esc(a.id)}">${esc(a.name)}</button><span class="small">${fmtSize(a.size)}</span><button type="button" class="btn ghost att-x" data-act="${task ? 'attdel' : prefix + '-delete'}" data-k="${esc(a.id)}" aria-label="${tr('att.remove')}">${ico('close', { size: 16 })}</button></div>`).join('')}
+  <label class="btn att-add">${ico('upload', { size: 16 })} ${tr('att.add')}<input type="file" id="${task ? 'attin' : prefix + '-input'}" multiple hidden></label><div class="small">${tr('att.note')}</div></fieldset>`;
 }
-function hydrateAtt() {
-  document.querySelectorAll('#attfs img[data-aid]').forEach(img => db.fileGet(img.dataset.aid).then(b => { if (b) img.src = URL.createObjectURL(b) }).catch(() => {}));
+function hydrateAtt(box = '#attfs') {
+  document.querySelectorAll(box + ' img[data-aid]').forEach(img => db.fileGet(img.dataset.aid).then(b => { if (b) img.src = URL.createObjectURL(b) }).catch(() => {}));
 }
 function refreshAtt() { const box = $('#attfs'); if (box && S.edit) { box.innerHTML = attHtml(S.edit.t); hydrateAtt() } }
-async function openAtt(id) {
-  const a = ((S.edit && S.edit.t.att) || []).find(x => x.id === id) || [...S.tasks.values()].flatMap(t => t.att || []).find(x => x.id === id);
+async function openAtt(id, attachments) {
+  const a = attachments ? attachments.find(x => x.id === id) :
+    ((S.edit && S.edit.t.att) || []).find(x => x.id === id) || [...S.tasks.values()].flatMap(t => t.att || []).find(x => x.id === id);
   const b = await db.fileGet(id).catch(() => null);
   if (!b || !a) { toast(tr('att.missing')); return }
   const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.target = '_blank'; l.rel = 'noopener';
@@ -782,16 +788,21 @@ function delAtt(id) {
   if ((S.edit.newAtt || []).includes(id)) { db.fileDel(id).catch(() => {}); S.edit.newAtt = S.edit.newAtt.filter(x => x !== id) } else (S.edit.rm ||= []).push(id);
   refreshAtt();
 }
+async function storeAttachment(file) {
+  if (file.size > ATT_MAX) { toast(tr('att.big', { 0: file.name })); return null }
+  const blob = await shrinkImage(file), id = uid('a');
+  await db.fileSet(id, blob);
+  return { id, name: blob !== file ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name, type: blob.type || file.type, size: blob.size };
+}
 document.addEventListener('change', async e => {
   if (e.target.id !== 'attin' || !S.edit) return;
   const files = [...e.target.files]; e.target.value = '';
   for (const f of files) {
-    if (f.size > ATT_MAX) { toast(tr('att.big', { 0: f.name })); continue }
-    const blob = await shrinkImage(f), id = uid('a');
-    await db.fileSet(id, blob);
-    if (!S.edit) { db.fileDel(id).catch(() => {}); return }
-    S.edit.t.att = [...(S.edit.t.att || []), { id, name: blob !== f ? f.name.replace(/\.[^.]+$/, '') + '.jpg' : f.name, type: blob.type || f.type, size: blob.size }];
-    (S.edit.newAtt ||= []).push(id);
+    const attachment = await storeAttachment(f);
+    if (!attachment) continue;
+    if (!S.edit) { db.fileDel(attachment.id).catch(() => {}); return }
+    S.edit.t.att = [...(S.edit.t.att || []), attachment];
+    (S.edit.newAtt ||= []).push(attachment.id);
   }
   refreshAtt();
 });
@@ -883,10 +894,11 @@ function render(keepEdits = false) {
     ? [active.selectionStart, active.selectionEnd, active.selectionDirection, active.scrollTop, active.scrollLeft] : [];
   const drafts = keepEdits ? [...m.querySelectorAll('input,textarea,select')]
     .filter(el => uncommitted.has(el)).map(el => [focusSel(el), el.value, el.checked]).filter(([key]) => key) : [];
-  m.innerHTML = { plan: vPlan, alerts: vAlerts, tanks: vTanks, lube: vLube, log: vLog, rhrs: vRhrs, reefer: vReefer, pms: vPms, perf: vPerf, bwm: vBwm, sync: vSync, more: vMore, ...ENG.VIEWS, ...EQ.VIEWS, ...FC.VIEWS, ...SHIP.VIEWS, ...PREVIEW.VIEWS }[S.view]?.() ?? vToday();
+  m.innerHTML = { plan: vPlan, alerts: vAlerts, tanks: vTanks, lube: vLube, log: vLog, rhrs: vRhrs, reefer: vReefer, pms: vPms, perf: vPerf, bwm: vBwm, sync: vSync, more: vMore, ...ENG.VIEWS, ...EQ.VIEWS, ...HO.VIEWS, ...FC.VIEWS, ...SHIP.VIEWS, ...PREVIEW.VIEWS }[S.view]?.() ?? vToday();
   m.insertAdjacentHTML('afterbegin', exportBar(S.view, m, tr('xl.btn')));
   decorateIcons(m, S.view);
-  document.querySelectorAll('[data-v]').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view || (a.hasAttribute('data-more') && ['alerts', 'bwm', 'sync', 'log', 'rhrs', 'pms', 'perf', 'reefer', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip'].includes(S.view)) ? 'page' : 'false'));
+  if (S.view === 'handover') hydrateAtt('#ho-attachments');
+  document.querySelectorAll('[data-v]').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view || (a.hasAttribute('data-more') && ['alerts', 'bwm', 'sync', 'log', 'rhrs', 'pms', 'perf', 'reefer', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover'].includes(S.view)) ? 'page' : 'false'));
   const c = counts(), n = c.over + c.inbox + c.stale; document.querySelectorAll('[data-cnt]').forEach(x => { x.hidden = !n; x.textContent = n });
   const st = db.status;
   if (isBiolab()) {
@@ -955,7 +967,7 @@ matchMedia('(max-width:760px)').addEventListener('change', () => { if (S.view ==
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act;
-  if (ENG.onClick(a, el, e) || EQ.onClick(a, el, e) || FC.onClick(a, el, e)) return;
+  if (ENG.onClick(a, el, e) || EQ.onClick(a, el, e) || HO.onClick(a, el) || FC.onClick(a, el, e)) return;
   if (a === 'language') {
     const saved = setLanguage(el.dataset.k);
     load();
@@ -1106,7 +1118,7 @@ document.addEventListener('input', e => {
     $('#palette-custom .palette-samples').children[Number(colorIndex)].style.setProperty('--u-color', e.target.value);
     return;
   }
-  if (ENG.onInput(e) || EQ.onInput(e) || FC.onInput(e)) return;
+  if (ENG.onInput(e) || EQ.onInput(e) || HO.onInput(e) || FC.onInput(e)) return;
   if (updateInput(e.target)) return;
   const ds = e.target.dataset || {};
   if (ds.sc) { const D = S.scDraft; if (ds.i != null) D[ds.sc][+ds.i] = e.target.value; else D[ds.sc] = e.target.value }
@@ -1114,6 +1126,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const field = e.target;
+  if (HO.onChange(e)) return;
   if (ENG.onChange?.(e) || EQ.onChange?.(e) || FC.onChange(e) || updateInput(field)) { requestRender(field); return }
   const { id, value } = field;
   if (id === 'pmresp') S.pmResp = value;
@@ -1129,7 +1142,7 @@ document.addEventListener('change', e => {
 document.addEventListener('submit', e => {
   e.preventDefault(); const id = e.target.id, f = new FormData(e.target);
   for (const field of e.target.elements) uncommitted.delete(field);
-  if (ENG.onSubmit(id, f) || EQ.onSubmit(id, f) || FC.onSubmit(id, f)) return;
+  if (ENG.onSubmit(id, f) || EQ.onSubmit(id, f) || HO.onSubmit(id, f) || FC.onSubmit(id, f)) return;
   if (id === 'edf' && S.edit) { const t = { ...S.edit.t }, prev = S.edit.isNew ? { id: t.id, _new: true } : { ...S.tasks.get(t.id) };
     for (const k of ['title', 'cat', 'day', 'due', 'slot', 'status', 'waiting', 'owner', 'repeat', 'note']) t[k] = String(f.get(k) || '').trim();
     if (f.has('reply')) t.reply = true; else delete t.reply;

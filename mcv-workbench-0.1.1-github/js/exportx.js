@@ -111,7 +111,15 @@ function lubeSheet() {
   const L = db.all('lube').sort((a, b) => (a.cat || '').localeCompare(b.cat || '') || (a.name || '').localeCompare(b.name || ''));
   return { name: 'Packed oils', rows: [['Name', 'Category', 'Drum size, l', 'Full', 'In use, l', 'Location', 'Date', 'Density'], ...L.map(x => [x.name, x.cat || '', x.drum ?? '', x.full ?? '', x.inuse ?? '', x.location || '', x.date || '', x.density ?? ''])] };
 }
-const ONLY = { plan: () => [tasksSheet()], notes: () => [notesSheet()] };
+function handoverSheet() {
+  const entries = db.all('handover').sort((a, b) => b.date.localeCompare(a.date) || (b.created || '').localeCompare(a.created || ''));
+  return { name: 'Handover', rows: [
+    ['Date', 'System', 'Equipment', 'Status', 'Title', 'Text', 'Updates', 'From', 'To'],
+    ...entries.map(entry => [entry.date, entry.system, entry.equipment, entry.status, entry.title, entry.text,
+      (entry.updates || []).map(update => update.date + ': ' + update.text).join('\n'), entry.from, entry.to]),
+  ] };
+}
+const ONLY = { plan: () => [tasksSheet()], notes: () => [notesSheet()], handover: () => [handoverSheet()] };
 const EXTRA = { equip: () => [faultsSheet()], tanks: () => [soundingsSheet(), robSheet()].filter(Boolean), lube: () => [lubeSheet()] };
 const ALWAYS = new Set(['equip', 'tanks', 'lube']);
 const NONE = new Set(['today', 'ship', 'more', 'sync', 'urgency', 'icons', 'biolab']);
