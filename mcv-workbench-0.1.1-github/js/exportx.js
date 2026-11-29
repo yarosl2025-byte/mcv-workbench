@@ -1,6 +1,7 @@
 // Download any section as a real .xlsx (no libraries): the tables on screen become sheets,
 // and a few sections (tasks, faults, notes) add a full-detail sheet. Files are built on the device.
 import * as db from './store.js';
+import { orderSheets } from './orders.js';
 
 /* ---------- minimal .xlsx writer (OOXML in a store-only zip) ---------- */
 const enc = new TextEncoder();
@@ -119,7 +120,7 @@ function handoverSheet() {
       (entry.updates || []).map(update => update.date + ': ' + update.text).join('\n'), entry.from, entry.to]),
   ] };
 }
-const ONLY = { plan: () => [tasksSheet()], notes: () => [notesSheet()], handover: () => [handoverSheet()] };
+const ONLY = { plan: () => [tasksSheet()], notes: () => [notesSheet()], handover: () => [handoverSheet()], orders: orderSheets };
 const EXTRA = { equip: () => [faultsSheet()], tanks: () => [soundingsSheet(), robSheet()].filter(Boolean), lube: () => [lubeSheet()] };
 const ALWAYS = new Set(['equip', 'tanks', 'lube']);
 const NONE = new Set(['today', 'ship', 'more', 'sync', 'urgency', 'icons', 'biolab']);
@@ -141,6 +142,7 @@ export function downloadView(view, root) {
 }
 
 export function exportBar(view, root, label) {
+  if (view === 'orders' && root.querySelector('#ord-loading')) return '';
   const any = !NONE.has(view) && (ONLY[view] || ALWAYS.has(view) || root.querySelector('table, .lg, .t'));
   return any ? `<div class="xl-bar"><button type="button" class="btn ghost" data-act="xlsx" data-icon="download">${label}</button></div>` : '';
 }
