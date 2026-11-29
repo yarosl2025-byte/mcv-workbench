@@ -113,11 +113,11 @@ html:is([data-theme="a"],[data-theme="b"],[data-theme="c"],[data-theme="d"],[dat
   & :is(.sub,.note,.small,.lbl,.soon li,::placeholder) { color:var(--mute) }
   & :is(.card,.sheet,.col) { background:var(--surface-card); border:var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:var(--pad) }
   & :is(.stat,.t,.lg,.savebar) { background:var(--surface-tile); border:var(--border); border-radius:var(--radius); padding:var(--row-pad) calc(var(--row-pad) + 2px) }
-  & :is(.stat,.more-menu .t,.side,.bottom,.btn.pri,.ship-map,.ship-metrics .card,main > :first-child:not(.card)) {
+  & :is(.stat,.more-menu .t,.side,.bottom,.btn.pri,.ship-map,.ship-metrics .card,main > :first-child:not(.card,.trends-panel)) {
     background:var(--metal),var(--surface-tile); box-shadow:var(--edge),var(--shadow);
   }
   & :is(.side,.bottom) { background:var(--metal),var(--surface-bar) }
-  & main > :first-child:not(.card) { padding:var(--pad); border:var(--border); border-radius:var(--radius) }
+  & main > :first-child:not(.card,.trends-panel) { padding:var(--pad); border:var(--border); border-radius:var(--radius) }
   & :is(.nav,.bottom a) { color:var(--mute) }
   & .nav { border:1px solid transparent; border-radius:var(--radius) }
   & .nav[aria-current=page] { border-color:var(--acc) }
@@ -168,13 +168,13 @@ html:not([data-theme="old"]) {
 }
 
 :is(html[data-theme="a"],html[data-theme="f"]) {
-  & :is(.card,main > :first-child,.stat) { position:relative }
-  & :is(.card,main > :first-child,.stat)::before,
-  & :is(.card,main > :first-child,.stat)::after {
+  & :is(.card,main > :first-child:not(.trends-panel),.stat) { position:relative }
+  & :is(.card,main > :first-child:not(.trends-panel),.stat)::before,
+  & :is(.card,main > :first-child:not(.trends-panel),.stat)::after {
     content:""; position:absolute; width:11px; height:11px; pointer-events:none; border-color:var(--acc); border-style:solid;
   }
-  & :is(.card,main > :first-child,.stat)::before { inset:0 auto auto 0; border-width:1px 0 0 1px; border-top-left-radius:var(--radius) }
-  & :is(.card,main > :first-child,.stat)::after { inset:auto 0 0 auto; border-width:0 1px 1px 0; border-bottom-right-radius:var(--radius) }
+  & :is(.card,main > :first-child:not(.trends-panel),.stat)::before { inset:0 auto auto 0; border-width:1px 0 0 1px; border-top-left-radius:var(--radius) }
+  & :is(.card,main > :first-child:not(.trends-panel),.stat)::after { inset:auto 0 0 auto; border-width:0 1px 1px 0; border-bottom-right-radius:var(--radius) }
 }
 html[data-theme="a"] :is(.side,.bottom) { border-block-start:2px solid var(--acc) }
 html[data-theme="b"] {

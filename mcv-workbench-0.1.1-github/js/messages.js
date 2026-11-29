@@ -1387,4 +1387,12 @@ export const messages = {
   s1231: { en: "Compare side by side", ru: "Сравнить рядом" },
   s1232: { en: "Loading app data…", ru: "Загружаются данные приложения…" },
   s1233: { en: "Section previews", ru: "Предпросмотр разделов" },
+  "trends.title": { en: "MCV Trends", ru: "Тренды MCV" },
+  "trends.subtitle": { en: "Trends and alarms", ru: "Тренды и аварийные сигналы" },
+  "trends.load": { en: "Load trends file", ru: "Загрузить файл трендов" },
+  "trends.remove": { en: "Remove", ru: "Удалить" },
+  "trends.empty": { en: "No trends file loaded on this device.", ru: "На этом устройстве нет файла трендов." },
+  "trends.meta": { en: "{0} – {1} UTC · Built {2} · {3}", ru: "{0} – {1} UTC · Сборка {2} · {3}" },
+  "trends.loadError": { en: "Could not load this trends file. Choose a built MCV Trends HTML or data JSON file.", ru: "Не удалось загрузить файл трендов. Выберите готовый HTML или JSON MCV Trends." },
+  "trends.storageError": { en: "Could not access the trends file on this device.", ru: "Не удалось получить доступ к файлу трендов на этом устройстве." },
 };
