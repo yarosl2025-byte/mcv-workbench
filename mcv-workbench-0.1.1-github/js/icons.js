@@ -78,7 +78,7 @@ export function ico(name, { size = 20, cls = '' } = {}) {
 
 export const viewIcons = {
   ship:'ship', today:'home', notes:'book', lochart:'droplet', equip:'tools', handover:'clipboard', orders:'box', dockmail:'mail', plan:'calendar',
-  alerts:'bell', pms:'checklist', rhrs:'clock', perf:'trend', aconis:'trend', dg:'generator', fuel:'fuel',
+  alerts:'bell', pms:'checklist', rhrs:'clock', perf:'trend', aconis:'trend', spares:'search', dg:'generator', fuel:'fuel',
   oil:'flask', tanks:'tank', lube:'droplet', reefer:'snowflake', log:'clipboard', bwm:'gauge',
   sync:'sync', more:'more', urgency:'alert', icons:'box', biolab:'biolab-mark', 'plan/priorities':'flag',
 };

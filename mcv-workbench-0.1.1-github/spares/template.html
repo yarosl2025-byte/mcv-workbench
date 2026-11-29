@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spares MCV">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#12151a">
+<title>Spares catalogue</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%2312151a'/%3E%3Crect x='8' y='8' width='84' height='84' fill='none' stroke='%23E8A33D' stroke-width='3'/%3E%3Ccircle cx='50' cy='38' r='9' fill='%23E8A33D'/%3E%3Crect x='22' y='58' width='56' height='6' fill='%238A94A0'/%3E%3Crect x='22' y='70' width='40' height='6' fill='%238A94A0'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#12151A;
+    --panel:#1B2028;
+    --panel-2:#212832;
+    --line:#2A313C;
+    --ink:#E8ECEF;
+    --muted:#8A94A0;
+    --amber:#E8A33D;
+    --green:#4CAF6D;
+    --red:#E1503F;
+    --grey-dot:#3D4650;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    height:100%; overscroll-behavior-y:contain;}
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;}
+  button{font-family:inherit;}
+
+  header{
+    position:sticky; top:0; z-index:10;
+    background:linear-gradient(180deg, var(--bg) 80%, rgba(18,21,26,0.92));
+    padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px 16px;
+    border-bottom:1px solid var(--line);
+  }
+  .brandrow{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .brand{display:flex; align-items:center; gap:10px; min-width:0;}
+  .brand .bar{width:4px; height:26px; background:var(--amber); flex:none;}
+  .brand h1{
+    margin:0; font-size:15px; letter-spacing:0.14em; text-transform:uppercase;
+    font-weight:700; color:var(--ink); white-space:nowrap;
+  }
+  .brand .sub{font-size:11px; color:var(--muted); letter-spacing:0.04em; margin-top:2px;}
+  .photobtn{
+    flex:none; display:flex; align-items:center; gap:5px;
+    background:var(--panel); border:1px solid var(--line); border-radius:20px;
+    padding:7px 12px; color:var(--ink); font-size:12px;
+  }
+  .photobtn .n{color:var(--amber); font-weight:700;}
+
+  .searchwrap{margin-top:12px; position:relative;}
+  #q{
+    width:100%; padding:13px 40px 13px 14px; border-radius:8px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink);
+    font-size:16px; outline:none;
+  }
+  #q:focus{border-color:var(--amber);}
+  .clearbtn{
+    position:absolute; right:8px; top:50%; transform:translateY(-50%);
+    width:26px; height:26px; border-radius:50%; border:none;
+    background:var(--panel-2); color:var(--muted); font-size:14px; display:none;
+  }
+
+  .filters{display:flex; gap:6px; margin-top:10px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none;}
+  .filters::-webkit-scrollbar{display:none;}
+  .chip{
+    flex:none; padding:6px 12px; border-radius:20px; border:1px solid var(--line);
+    background:var(--panel); color:var(--muted); font-size:12px; white-space:nowrap;
+  }
+  .chip.active{border-color:var(--amber); color:var(--amber); background:rgba(232,163,61,0.08);}
+
+  main{padding:0 12px 40px;}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    margin:6px 4px; overflow:hidden;
+  }
+  .row{display:flex; align-items:flex-start; gap:10px; padding:12px 12px; cursor:pointer;}
+  .dot{width:9px; height:9px; border-radius:50%; margin-top:6px; flex:none;}
+  .dot.g{background:var(--green); box-shadow:0 0 6px rgba(76,175,109,0.6);}
+  .dot.a{background:var(--amber); box-shadow:0 0 6px rgba(232,163,61,0.6);}
+  .dot.r{background:var(--red); box-shadow:0 0 6px rgba(225,80,63,0.6);}
+  .dot.n{background:var(--grey-dot);}
+  .rowmain{flex:1; min-width:0;}
+  .artno{font-size:13px; font-weight:600; color:var(--amber); letter-spacing:0.02em;}
+  .artno mark, .pname mark{background:rgba(232,163,61,0.28); color:#FFD98C; border-radius:2px; padding:0 1px;}
+  .cat{float:right; font-size:9px; color:var(--muted); border:1px solid var(--line); padding:2px 6px; border-radius:4px; text-transform:uppercase; letter-spacing:0.04em;}
+  .camicon{float:right; font-size:10.5px; color:var(--muted); margin-right:6px;}
+  .pname{font-size:14px; color:var(--ink); margin-top:3px; line-height:1.35;}
+  .subline{font-size:11.5px; color:var(--muted); margin-top:5px; display:flex; gap:10px; flex-wrap:wrap;}
+  .subline b{color:#B7C0C9; font-weight:600;}
+  .chevron{color:var(--muted); font-size:11px; margin-top:6px; flex:none; transition:transform .15s;}
+  .card.open .chevron{transform:rotate(90deg); color:var(--amber);}
+
+  .detail{display:none; border-top:1px solid var(--line); padding:10px 14px 14px; background:var(--panel-2);}
+  .card.open .detail{display:block;}
+  .dgrid{display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; margin-top:4px;}
+  .dgrid .full{grid-column:1/-1;}
+  .dlabel{font-size:9.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;}
+  .dval{font-size:12.5px; color:var(--ink); margin-top:2px; word-break:break-word;}
+
+  .photosec{margin-top:14px; padding-top:12px; border-top:1px dashed var(--line);}
+  .photosec-head{display:flex; align-items:center; justify-content:space-between;}
+  .photosec-head .lbl{font-size:9.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;}
+  .addphoto{
+    background:var(--amber); color:#1A1300; border:none; border-radius:7px;
+    padding:8px 12px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px;
+  }
+  .thumbs{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;}
+  .thumb{position:relative; width:72px; height:72px; border-radius:8px; overflow:hidden; border:1px solid var(--line);}
+  .thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+  .thumb .actions{
+    position:absolute; inset:0; background:rgba(0,0,0,0.0); display:flex; align-items:flex-end; justify-content:flex-end;
+    gap:4px; padding:4px;
+  }
+  .thumb .ibtn{
+    width:22px; height:22px; border-radius:50%; border:none; background:rgba(18,21,26,0.85);
+    color:var(--ink); font-size:11px; display:flex; align-items:center; justify-content:center;
+  }
+  .thumb .ibtn.del{color:var(--red);}
+
+  .empty{padding:60px 20px; text-align:center; color:var(--muted); font-size:13px; line-height:1.6;}
+  .empty b{color:var(--ink); display:block; font-size:15px; margin-bottom:6px;}
+  .suggest{margin-top:14px; display:flex; gap:6px; justify-content:center; flex-wrap:wrap;}
+  .suggest .chip{background:var(--panel-2);}
+  .more{text-align:center; padding:16px; color:var(--muted); font-size:12px;}
+
+  footer{padding:16px; text-align:center; color:#4A5561; font-size:10.5px; border-top:1px solid var(--line);}
+
+  /* photo gallery overlay */
+  .overlay{
+    position:fixed; inset:0; background:var(--bg); z-index:50; display:none;
+    flex-direction:column;
+  }
+  .overlay.open{display:flex;}
+  .ov-head{
+    padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 12px; border-bottom:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .ov-head h2{margin:0; font-size:14px; letter-spacing:0.1em; text-transform:uppercase;}
+  .ov-close{background:var(--panel); border:1px solid var(--line); color:var(--ink); border-radius:50%; width:30px; height:30px;}
+  .ov-body{flex:1; overflow-y:auto; padding:12px;}
+  .ov-actions{padding:10px 16px; border-top:1px solid var(--line); display:flex; gap:8px;}
+  .ov-actions button{
+    flex:1; padding:12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:13px;
+  }
+  .ov-actions .primary{background:var(--amber); color:#1A1300; border:none; font-weight:700;}
+  .gcard{display:flex; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px;}
+  .gcard img{width:64px; height:64px; object-fit:cover; border-radius:7px; flex:none;}
+  .gcard .info{flex:1; min-width:0;}
+  .gcard .gart{font-size:12px; color:var(--amber); font-weight:600;}
+  .gcard .gname{font-size:12.5px; color:var(--ink); margin-top:2px;}
+  .gcard .gdate{font-size:10.5px; color:var(--muted); margin-top:4px;}
+  .gcard .gbtns{display:flex; gap:6px; margin-top:8px;}
+  .gcard .gbtns button{font-size:11px; padding:5px 9px; border-radius:6px; border:1px solid var(--line); background:var(--panel-2); color:var(--ink);}
+  .gcard .gbtns .del{color:var(--red);}
+  .ov-empty{padding:60px 20px; text-align:center; color:var(--muted); font-size:13px;}
+
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    background:#1E2530; border:1px solid var(--line); color:var(--ink);
+    padding:10px 16px; border-radius:8px; font-size:12.5px; z-index:60;
+    opacity:0; pointer-events:none; transition:opacity .2s;
+  }
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brandrow">
+    <div class="brand">
+      <div class="bar"></div>
+      <div>
+        <h1>Spares catalogue</h1>
+        <div class="sub" id="metaline">loading…</div>
+      </div>
+    </div>
+    <button class="photobtn" id="openGallery">📷 <span class="n" id="photoCount">0</span></button>
+  </div>
+  <div class="searchwrap">
+    <input id="q" class="mono" type="text" inputmode="search" autocomplete="off"
+      placeholder="Article No., name, maker…">
+    <button class="clearbtn" id="clearBtn">✕</button>
+  </div>
+  <div class="filters" id="filters"></div>
+</header>
+
+<main id="results"></main>
+<footer id="footer">— · —</footer>
+
+<!-- hidden camera input, reused for every "add photo" tap -->
+<input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
+
+<!-- full photo gallery / backup overlay -->
+<div class="overlay" id="galleryOverlay">
+  <div class="ov-head">
+    <h2>My photos (offline)</h2>
+    <button class="ov-close" id="closeGallery">✕</button>
+  </div>
+  <div class="ov-body" id="galleryBody"></div>
+  <div class="ov-actions">
+    <button class="primary" id="shareAllBtn">Share all</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script id="data-block" type="application/json">__SPARES__</script>
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- DATA ---------- */
+  var raw = JSON.parse(document.getElementById('data-block').textContent);
+  var H = raw.headers, ROWS = raw.rows;
+  var IDX = {}; H.forEach(function(h,i){IDX[h]=i;});
+
+  function norm(s){ return s==null ? '' : String(s).toLowerCase().replace(/[^a-z0-9а-я]/gi,''); }
+  function low(s){ return s==null ? '' : String(s).toLowerCase(); }
+
+  var N = ROWS.length;
+  var ARTNORM = new Array(N), PARTNORM = new Array(N), NAMELOW = new Array(N),
+      MAKERLOW = new Array(N), MODELLOW = new Array(N), BLOB = new Array(N);
+
+  var BLOB_FIELDS = ['Article No.','Part No.','Product Name','Maker Name','Model','Section','Subsection','Location','Item Category'];
+  var BLOB_IDX = BLOB_FIELDS.map(function(f){return IDX[f];});
+
+  for (var i=0;i<N;i++){
+    var r = ROWS[i];
+    ARTNORM[i] = norm(r[IDX['Article No.']]);
+    PARTNORM[i] = norm(r[IDX['Part No.']]);
+    NAMELOW[i] = low(r[IDX['Product Name']]);
+    MAKERLOW[i] = low(r[IDX['Maker Name']]);
+    MODELLOW[i] = low(r[IDX['Model']]);
+    var parts=[];
+    for (var j=0;j<BLOB_IDX.length;j++){
+      var v = r[BLOB_IDX[j]];
+      if (v!=null) parts.push(String(v).toLowerCase());
+    }
+    BLOB[i] = parts.join(' \u0001 ');
+  }
+
+  var CATS = {};
+  ROWS.forEach(function(r){ var c=r[IDX['Item Category']]; if(c) CATS[c]=(CATS[c]||0)+1; });
+  var catList = Object.keys(CATS).sort(function(a,b){return CATS[b]-CATS[a];});
+
+  document.getElementById('metaline').textContent = N.toLocaleString('en-GB') + ' items' + (raw.label ? ' · ' + raw.label : '');
+
+  var filtersEl = document.getElementById('filters');
+  var activeCat = null;
+  function renderChips(){
+    var html = '<div class="chip'+(activeCat===null?' active':'')+'" data-cat="">All</div>';
+    catList.forEach(function(c){
+      html += '<div class="chip'+(activeCat===c?' active':'')+'" data-cat="'+esc(c)+'">'+esc(c)+' <span style="opacity:.6">'+CATS[c]+'</span></div>';
+    });
+    filtersEl.innerHTML = html;
+  }
+  renderChips();
+  filtersEl.addEventListener('click', function(e){
+    var el = e.target.closest('.chip');
+    if(!el) return;
+    activeCat = el.getAttribute('data-cat') || null;
+    renderChips();
+    doSearch();
+  });
+
+  function esc(s){
+    return String(s).replace(/[&<>"]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});
+  }
+  function highlight(text, terms){
+    if (!terms.length) return esc(text);
+    var e = esc(text);
+    terms.forEach(function(t){
+      if (t.length<2) return;
+      var re = new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');
+      e = e.replace(re, '<mark>$1</mark>');
+    });
+    return e;
+  }
+  function stockDot(r){
+    var loc = r[IDX['Location']];
+    if (loc==null) return 'n';
+    var rob = r[IDX['Total ROB']];
+    var min = r[IDX['Min. Stock']];
+    if (rob==null) return 'n';
+    if (rob<=0) return 'r';
+    if (min!=null && rob<=min) return 'a';
+    return 'g';
+  }
+  function fmtNum(v){
+    if (v==null) return null;
+    return (Math.round(v*100)/100).toLocaleString('en-GB');
+  }
+
+  /* ---------- SEARCH + RANKING ---------- */
+  var resultsEl = document.getElementById('results');
+  var footerEl = document.getElementById('footer');
+  var LIMIT = 150;
+  var lastMatches = [];   // array of {i, score, terms}
+
+  function scoreRow(i, term, termNorm, words){
+    var s = 0;
+    if (termNorm.length>=2){
+      if (ARTNORM[i]===termNorm) s += 1000;
+      else if (ARTNORM[i].indexOf(termNorm)===0) s += 500;
+      else if (ARTNORM[i].indexOf(termNorm)!==-1) s += 200;
+
+      if (PARTNORM[i]===termNorm) s += 900;
+      else if (PARTNORM[i] && PARTNORM[i].indexOf(termNorm)===0) s += 450;
+      else if (PARTNORM[i] && PARTNORM[i].indexOf(termNorm)!==-1) s += 180;
+    }
+    if (term.length>=2){
+      if (NAMELOW[i].indexOf(term)!==-1) s += 100;
+      if (MAKERLOW[i].indexOf(term)!==-1) s += 40;
+      if (MODELLOW[i].indexOf(term)!==-1) s += 40;
+    }
+    // word-level AND bonus on product name
+    if (words.length>1){
+      var allInName = words.every(function(w){ return NAMELOW[i].indexOf(w)!==-1; });
+      if (allInName) s += 60;
+    }
+    return s;
+  }
+
+  function doSearch(){
+    var rawTerm = document.getElementById('q').value.trim().toLowerCase();
+    document.getElementById('clearBtn').style.display = rawTerm ? 'block' : 'none';
+    var termNorm = norm(rawTerm);
+    var words = rawTerm.split(/\s+/).filter(Boolean);
+
+    var matches = [];
+    for (var i=0;i<N;i++){
+      if (activeCat && ROWS[i][IDX['Item Category']]!==activeCat) continue;
+      if (words.length){
+        var blob = BLOB[i];
+        var ok = true;
+        for (var t=0;t<words.length;t++){ if (blob.indexOf(words[t])===-1){ ok=false; break; } }
+        if (!ok) continue;
+        var sc = scoreRow(i, rawTerm, termNorm, words);
+        matches.push([i, sc]);
+      } else {
+        matches.push([i, 0]);
+      }
+      if (matches.length >= 6000) break;
+    }
+    if (words.length) matches.sort(function(a,b){ return b[1]-a[1]; });
+    lastMatches = matches.map(function(m){return m[0];});
+    render(words);
+  }
+
+  /* fuzzy "did you mean" fallback, only computed on zero results */
+  var TOKEN_SET = null;
+  function buildTokenSet(){
+    if (TOKEN_SET) return TOKEN_SET;
+    var set = {};
+    for (var i=0;i<N;i++){
+      [NAMELOW[i], MAKERLOW[i], MODELLOW[i]].forEach(function(f){
+        f.split(/[^a-zа-я0-9]+/i).forEach(function(w){ if (w.length>=4) set[w]=true; });
+      });
+    }
+    TOKEN_SET = Object.keys(set);
+    return TOKEN_SET;
+  }
+  function levenshtein(a,b){
+    var m=a.length,n=b.length;
+    if(!m) return n; if(!n) return m;
+    var prev=new Array(n+1); for(var j=0;j<=n;j++) prev[j]=j;
+    for (var i2=1;i2<=m;i2++){
+      var cur=[i2];
+      for (var j2=1;j2<=n;j2++){
+        var cost = a[i2-1]===b[j2-1] ? 0 : 1;
+        cur[j2] = Math.min(prev[j2]+1, cur[j2-1]+1, prev[j2-1]+cost);
+      }
+      prev=cur;
+    }
+    return prev[n];
+  }
+  function suggestFor(term){
+    if (!term || term.length<3) return [];
+    var tokens = buildTokenSet();
+    var out=[];
+    for (var i=0;i<tokens.length;i++){
+      var t = tokens[i];
+      if (Math.abs(t.length-term.length)>2) continue;
+      var d = levenshtein(term, t);
+      if (d<=2 && d>0) out.push([t,d]);
+    }
+    out.sort(function(a,b){return a[1]-b[1];});
+    var seen={}, res=[];
+    for (var k=0;k<out.length && res.length<4;k++){
+      if (seen[out[k][0]]) continue;
+      seen[out[k][0]]=true; res.push(out[k][0]);
+    }
+    return res;
+  }
+
+  function cardHtml(idx, words){
+    var r = ROWS[idx];
+    var artNo = r[IDX['Article No.']]||'—';
+    var pname = r[IDX['Product Name']]||'';
+    var cat = r[IDX['Item Category']]||'';
+    var loc = r[IDX['Location']];
+    var rob = r[IDX['Total ROB']];
+    var uom = r[IDX['UOM']]||'';
+    var dot = stockDot(r);
+    var pcount = PHOTO_COUNTS[artNo]||0;
+
+    var sub = [];
+    if (loc) sub.push('<span>'+esc(loc)+'</span>');
+    if (rob!=null) sub.push('<span>ROB <b>'+fmtNum(rob)+' '+esc(uom)+'</b></span>');
+    if (!loc && rob==null) sub.push('<span>not tracked by location</span>');
+
+    var detailRows = [
+      ['Part No.', r[IDX['Part No.']]],
+      ['UOM', r[IDX['UOM']]],
+      ['Actual Stock Amount', fmtNum(r[IDX['Actual Stock Amount']])],
+      ['Unit Price', r[IDX['Unit Price']]!=null ? fmtNum(r[IDX['Unit Price']]) : null],
+      ['Min. Stock', fmtNum(r[IDX['Min. Stock']])],
+      ['Max. Stock', fmtNum(r[IDX['Max. Stock']])],
+      ['Section', r[IDX['Section']]],
+      ['Subsection', r[IDX['Subsection']]],
+      ['Maker Name', r[IDX['Maker Name']]],
+      ['Model', r[IDX['Model']]],
+      ['Drawing Number', r[IDX['Drawing Number']]],
+      ['Position Number', r[IDX['Position Number']]],
+      ['Last Action Date', r[IDX['Last Action Date']]],
+    ];
+    var dgrid = detailRows.map(function(d){
+      if (d[1]==null || d[1]==='') return '';
+      return '<div><div class="dlabel">'+esc(d[0])+'</div><div class="dval mono">'+esc(d[1])+'</div></div>';
+    }).join('');
+
+    return (
+      '<div class="card" data-i="'+idx+'" data-art="'+esc(artNo)+'" data-name="'+esc(pname)+'">'+
+        '<div class="row" data-toggle>'+
+          '<div class="dot '+dot+'"></div>'+
+          '<div class="rowmain">'+
+            '<span class="cat">'+esc(cat)+'</span>'+
+            (pcount ? '<span class="camicon">📷'+pcount+'</span>' : '')+
+            '<div class="artno mono">'+highlight(artNo, words)+'</div>'+
+            '<div class="pname">'+highlight(pname, words)+'</div>'+
+            '<div class="subline">'+sub.join('')+'</div>'+
+          '</div>'+
+          '<div class="chevron">▸</div>'+
+        '</div>'+
+        '<div class="detail">'+
+          '<div class="dgrid">'+dgrid+'</div>'+
+          '<div class="photosec">'+
+            '<div class="photosec-head">'+
+              '<span class="lbl">Part photos</span>'+
+              '<button class="addphoto" data-addphoto data-art="'+esc(artNo)+'" data-name="'+esc(pname)+'">📷 Add photo</button>'+
+            '</div>'+
+            '<div class="thumbs" data-thumbs="'+esc(artNo)+'"></div>'+
+          '</div>'+
+        '</div>'+
+      '</div>'
+    );
+  }
+
+  function render(words){
+    words = words || [];
+    if (!lastMatches.length){
+      var term = document.getElementById('q').value.trim();
+      var sug = term ? suggestFor(term.toLowerCase()) : [];
+      var msg = term || activeCat
+        ? '<b>Nothing found</b>Try another search or clear the category filter.'
+        : '<b>Start typing</b>Article No., part name, location, maker…';
+      var sugHtml = '';
+      if (sug.length){
+        sugHtml = '<div class="suggest">'+sug.map(function(s){return '<div class="chip sugg" data-sugg="'+esc(s)+'">'+esc(s)+'</div>';}).join('')+'</div>';
+      }
+      resultsEl.innerHTML = '<div class="empty">'+msg+sugHtml+'</div>';
+      footerEl.textContent = N.toLocaleString('en-GB')+' items in catalogue';
+      return;
+    }
+    var shown = lastMatches.slice(0, LIMIT);
+    var html = shown.map(function(idx){ return cardHtml(idx, words); }).join('');
+    if (lastMatches.length > LIMIT){
+      html += '<div class="more">showing first '+LIMIT+' of '+lastMatches.length.toLocaleString('en-GB')+' — refine your search</div>';
+    }
+    resultsEl.innerHTML = html;
+    footerEl.textContent = 'found: '+lastMatches.length.toLocaleString('en-GB');
+    // render any existing photo thumbnails for visible cards
+    shown.forEach(function(idx){
+      var art = ROWS[idx][IDX['Article No.']];
+      renderThumbsFor(art);
+    });
+  }
+
+  resultsEl.addEventListener('click', function(e){
+    var addBtn = e.target.closest('[data-addphoto]');
+    if (addBtn){
+      e.stopPropagation();
+      pendingArt = addBtn.getAttribute('data-art');
+      pendingName = addBtn.getAttribute('data-name');
+      document.getElementById('cameraInput').click();
+      return;
+    }
+    var toggle = e.target.closest('[data-toggle]');
+    if(toggle){ toggle.parentElement.classList.toggle('open'); return; }
+  });
+
+  var qEl = document.getElementById('q');
+  var debounceTimer;
+  qEl.addEventListener('input', function(){
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(doSearch, 90);
+  });
+  document.getElementById('clearBtn').addEventListener('click', function(){
+    qEl.value=''; doSearch(); qEl.focus();
+  });
+  resultsEl.addEventListener('click', function(e){
+    var s = e.target.closest('[data-sugg]');
+    if (s){ qEl.value = s.getAttribute('data-sugg'); doSearch(); }
+  });
+
+  /* ---------- PHOTOS (IndexedDB) ---------- */
+  var DB_NAME = 'sparesPhotosDB', DB_VER = 1, STORE = 'photos';
+  var dbPromise = null;
+  var PHOTO_COUNTS = {};
+  var pendingArt = null, pendingName = null;
+
+  function openDB(){
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function(resolve, reject){
+      if (!window.indexedDB){ reject(new Error('no indexeddb')); return; }
+      var req = indexedDB.open(DB_NAME, DB_VER);
+      req.onupgradeneeded = function(e){
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE)){
+          var os = db.createObjectStore(STORE, {keyPath:'id', autoIncrement:true});
+          os.createIndex('articleNo', 'articleNo', {unique:false});
+        }
+      };
+      req.onsuccess = function(e){ resolve(e.target.result); };
+      req.onerror = function(e){ reject(e.target.error); };
+    });
+    return dbPromise;
+  }
+
+  function addPhotoRecord(articleNo, productName, blob){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE, 'readwrite');
+        var rec = {articleNo:articleNo, productName:productName, blob:blob, ts:Date.now()};
+        var req = tx.objectStore(STORE).add(rec);
+        req.onsuccess = function(){ resolve(req.result); };
+        req.onerror = function(){ reject(req.error); };
+      });
+    });
+  }
+  function getAllPhotos(){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE, 'readonly');
+        var req = tx.objectStore(STORE).getAll();
+        req.onsuccess = function(){ resolve(req.result||[]); };
+        req.onerror = function(){ reject(req.error); };
+      });
+    });
+  }
+  function getPhotosFor(articleNo){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE, 'readonly');
+        var idx = tx.objectStore(STORE).index('articleNo');
+        var req = idx.getAll(IDBKeyRange.only(articleNo));
+        req.onsuccess = function(){ resolve(req.result||[]); };
+        req.onerror = function(){ reject(req.error); };
+      });
+    });
+  }
+  function deletePhotoRecord(id){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE, 'readwrite');
+        var req = tx.objectStore(STORE).delete(id);
+        req.onsuccess = function(){ resolve(); };
+        req.onerror = function(){ reject(req.error); };
+      });
+    });
+  }
+
+  function refreshPhotoCounts(){
+    return getAllPhotos().then(function(all){
+      var counts={};
+      all.forEach(function(p){ counts[p.articleNo]=(counts[p.articleNo]||0)+1; });
+      PHOTO_COUNTS = counts;
+      document.getElementById('photoCount').textContent = all.length;
+      return all;
+    }).catch(function(){ /* indexeddb unavailable - feature quietly disabled */ });
+  }
+
+  function renderThumbsFor(articleNo){
+    var el = document.querySelector('[data-thumbs="'+cssEsc(articleNo)+'"]');
+    if (!el) return;
+    getPhotosFor(articleNo).then(function(photos){
+      if (!photos.length){ el.innerHTML=''; return; }
+      el.innerHTML = photos.map(function(p){
+        var url = URL.createObjectURL(p.blob);
+        return '<div class="thumb" data-photo-id="'+p.id+'"><img src="'+url+'"><div class="actions">'+
+               '<button class="ibtn" data-share-photo="'+p.id+'">↗</button>'+
+               '<button class="ibtn del" data-del-photo="'+p.id+'">✕</button>'+
+               '</div></div>';
+      }).join('');
+    }).catch(function(){});
+  }
+  function cssEsc(s){ return String(s).replace(/["\\]/g,'\\$&'); }
+
+  document.getElementById('cameraInput').addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file || !pendingArt) return;
+    addPhotoRecord(pendingArt, pendingName, file).then(function(){
+      showToast('Photo saved offline');
+      return refreshPhotoCounts();
+    }).then(function(){
+      renderThumbsFor(pendingArt);
+      // refresh the badge on the collapsed card row too
+      var card = document.querySelector('.card[data-art="'+cssEsc(pendingArt)+'"]');
+      if (card){
+        var camicon = card.querySelector('.camicon');
+        var cnt = PHOTO_COUNTS[pendingArt]||0;
+        if (!camicon && cnt){
+          var catEl = card.querySelector('.cat');
+          if (catEl) catEl.insertAdjacentHTML('afterend', '<span class="camicon">📷'+cnt+'</span>');
+        } else if (camicon){
+          camicon.textContent = '📷'+cnt;
+        }
+      }
+    }).catch(function(err){
+      showToast('Could not save photo: '+(err&&err.message?err.message:'storage error'));
+    });
+  });
+
+  function fileFromBlob(blob, articleNo){
+    var ext = (blob.type && blob.type.indexOf('png')!==-1) ? 'png' : 'jpg';
+    var name = (articleNo||'photo').replace(/[^a-z0-9\-]/gi,'_') + '_' + Date.now() + '.' + ext;
+    try { return new File([blob], name, {type: blob.type||'image/jpeg'}); }
+    catch(e){ return blob; }
+  }
+
+  function shareOrDownload(blob, articleNo, productName){
+    var file = fileFromBlob(blob, articleNo);
+    if (navigator.canShare && navigator.canShare({files:[file]})){
+      return navigator.share({
+        files:[file],
+        title: articleNo,
+        text: articleNo + ' — ' + (productName||'')
+      }).catch(function(){ /* user cancelled - ignore */ });
+    }
+    // fallback: trigger a download so the user can save/share it manually
+    var url = URL.createObjectURL(file);
+    var a = document.createElement('a');
+    a.href = url; a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    return Promise.resolve();
+  }
+
+  resultsEl.addEventListener('click', function(e){
+    var shareBtn = e.target.closest('[data-share-photo]');
+    var delBtn = e.target.closest('[data-del-photo]');
+    if (shareBtn){
+      e.stopPropagation();
+      var id = Number(shareBtn.getAttribute('data-share-photo'));
+      getAllPhotos().then(function(all){
+        var p = all.find(function(x){return x.id===id;});
+        if (p) shareOrDownload(p.blob, p.articleNo, p.productName);
+      });
+      return;
+    }
+    if (delBtn){
+      e.stopPropagation();
+      var did = Number(delBtn.getAttribute('data-del-photo'));
+      deletePhotoRecord(did).then(function(){
+        showToast('Photo deleted');
+        return refreshPhotoCounts();
+      }).then(function(){
+        var card = e.target.closest('.card');
+        if (card) renderThumbsFor(card.getAttribute('data-art'));
+      });
+      return;
+    }
+  });
+
+  /* ---------- gallery overlay ---------- */
+  var overlay = document.getElementById('galleryOverlay');
+  document.getElementById('openGallery').addEventListener('click', openGallery);
+  document.getElementById('closeGallery').addEventListener('click', function(){ overlay.classList.remove('open'); });
+
+  function openGallery(){
+    overlay.classList.add('open');
+    var body = document.getElementById('galleryBody');
+    body.innerHTML = '<div class="ov-empty">loading…</div>';
+    getAllPhotos().then(function(all){
+      if (!all.length){ body.innerHTML = '<div class="ov-empty">No saved photos yet.<br>Open a part and tap “Add photo”.</div>'; return; }
+      all.sort(function(a,b){ return b.ts-a.ts; });
+      body.innerHTML = all.map(function(p){
+        var url = URL.createObjectURL(p.blob);
+        var d = new Date(p.ts);
+        var ds = d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+        return '<div class="gcard">'+
+          '<img src="'+url+'">'+
+          '<div class="info">'+
+            '<div class="gart mono">'+esc(p.articleNo)+'</div>'+
+            '<div class="gname">'+esc(p.productName||'')+'</div>'+
+            '<div class="gdate">'+ds+'</div>'+
+            '<div class="gbtns">'+
+              '<button data-g-share="'+p.id+'">Share</button>'+
+              '<button class="del" data-g-del="'+p.id+'">Delete</button>'+
+            '</div>'+
+          '</div>'+
+        '</div>';
+      }).join('');
+    });
+  }
+  document.getElementById('galleryBody').addEventListener('click', function(e){
+    var sb = e.target.closest('[data-g-share]');
+    var db = e.target.closest('[data-g-del]');
+    if (sb){
+      var id = Number(sb.getAttribute('data-g-share'));
+      getAllPhotos().then(function(all){
+        var p = all.find(function(x){return x.id===id;});
+        if (p) shareOrDownload(p.blob, p.articleNo, p.productName);
+      });
+    }
+    if (db){
+      var did = Number(db.getAttribute('data-g-del'));
+      deletePhotoRecord(did).then(refreshPhotoCounts).then(openGallery);
+    }
+  });
+  document.getElementById('shareAllBtn').addEventListener('click', function(){
+    getAllPhotos().then(function(all){
+      if (!all.length){ showToast('No photos to share'); return; }
+      var i = 0;
+      function next(){
+        if (i>=all.length){ showToast('Done'); return; }
+        var p = all[i++];
+        shareOrDownload(p.blob, p.articleNo, p.productName).then(function(){
+          setTimeout(next, 600);
+        });
+      }
+      next();
+    });
+  });
+
+  var toastTimer;
+  function showToast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+  }
+
+  /* ---------- init ---------- */
+  refreshPhotoCounts().then(function(){ render([]); });
+  render([]);
+})();
+</script>
+</body>
+</html>

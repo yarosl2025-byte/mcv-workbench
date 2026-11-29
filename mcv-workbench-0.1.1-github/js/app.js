@@ -10,6 +10,7 @@ import * as ORD from './orders.js';
 import * as DM from './dockmail.js';
 import * as FC from './fuelco.js';
 import * as TRENDS from './trends.js';
+import * as SPARES from './spares.js';
 
 import { priorityLevels, levels, taskColor, urgencyBadge, urgencyChips, urgencyOf, urgencySettings } from './urgency.js';
 import { decorateIcons, ico } from './icons.js';
@@ -18,7 +19,7 @@ import * as PREVIEW from './preview-views.js';
 import * as SHIP from './ship.js';
 import { downloadView, exportBar } from './exportx.js';
 
-const VERSION = '0.13.0';
+const VERSION = '0.14.0';
 const TASK_PRIORITIES = localized(() => ({ urgent: tr("s1"), medium: tr("s2"), later: tr("s3"), '': tr("s4") }));
 const PRIORITY_ORDER = Object.keys(TASK_PRIORITIES);
 const LEGACY_PRIORITY = { 1: 'medium', 2: 'medium', 3: 'later', 4: '' }; // 'urgent' is only ever set by hand
@@ -41,7 +42,7 @@ const REP = localized(() => ({ '': tr("s21"), daily: tr("s22"), weekly: tr("s23"
 const DOW = localized(() => ([tr("s25"), tr("s26"), tr("s27"), tr("s28"), tr("s29"), tr("s30"), tr("s31")]));
 const MON = localized(() => ([tr("s32"), tr("s33"), tr("s34"), tr("s35"), tr("s36"), tr("s37"), tr("s38"), tr("s39"), tr("s40"), tr("s41"), tr("s42"), tr("s43")]));
 const MON1 = localized(() => ([tr("s44"), tr("s45"), tr("s46"), tr("s47"), tr("s48"), tr("s49"), tr("s50"), tr("s51"), tr("s52"), tr("s53"), tr("s54"), tr("s55")]));
-const VIEWS = ['ship', 'today', 'plan', 'alerts', 'pms', 'rhrs', 'perf', 'tanks', 'lube', 'reefer', 'log', 'bwm', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders', 'dockmail', 'aconis', 'sync', 'more', 'urgency', 'icons', 'biolab'];
+const VIEWS = ['ship', 'today', 'plan', 'alerts', 'pms', 'rhrs', 'perf', 'tanks', 'lube', 'reefer', 'log', 'bwm', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders', 'dockmail', 'aconis', 'spares', 'sync', 'more', 'urgency', 'icons', 'biolab'];
 
 const S = { tasks: new Map(), sources: [], feed: [], settings: {}, loaded: false, taskPriority: null,
   view: 'today', urgency: '', mode: 'week', off: 0, sel: null, cat: '', q: '', hideDone: true, mOff: 0, rolled: false, edit: null, undo: null,
@@ -739,6 +740,7 @@ function vMore() {
    ${it('#notes', tr("s575"), tr("s576"))}
    ${it('#perf', 'ME performance', tr("s577"))}
    ${it('#aconis', 'ACONIS', tr('trends.subtitle'))}
+   ${it('#spares', tr('sp.name'), tr('sp.more'))}
    ${it('#equip', tr("s578"), tr("s579"))}
    ${it('#handover', tr('ho.name'), tr('ho.more'))}
    ${it('#orders', tr('ord.name'), tr('ord.more'))}
@@ -902,18 +904,20 @@ function render(keepEdits = false) {
     ? [active.selectionStart, active.selectionEnd, active.selectionDirection, active.scrollTop, active.scrollLeft] : [];
   const drafts = keepEdits ? [...m.querySelectorAll('input,textarea,select')]
     .filter(el => uncommitted.has(el)).map(el => [focusSel(el), el.value, el.checked]).filter(([key]) => key) : [];
-  if (S.view === 'aconis') TRENDS.mount(m);
+  if (S.view === 'aconis') { SPARES.unmount(); TRENDS.mount(m); }
+  else if (S.view === 'spares') { TRENDS.unmount(); SPARES.mount(m); }
   else {
     TRENDS.unmount();
+    SPARES.unmount();
     m.innerHTML = { plan: vPlan, alerts: vAlerts, tanks: vTanks, lube: vLube, log: vLog, rhrs: vRhrs, reefer: vReefer, pms: vPms, perf: vPerf, bwm: vBwm, sync: vSync, more: vMore, ...ENG.VIEWS, ...EQ.VIEWS, ...HO.VIEWS, ...ORD.VIEWS, ...DM.VIEWS, ...FC.VIEWS, ...SHIP.VIEWS, ...PREVIEW.VIEWS }[S.view]?.() ?? vToday();
     m.insertAdjacentHTML('afterbegin', exportBar(S.view, m, tr('xl.btn')));
   }
   decorateIcons(m, S.view);
   if (S.view === 'handover') hydrateAtt('#ho-attachments');
-  document.querySelectorAll('[data-v]').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view || (a.hasAttribute('data-more') && ['alerts', 'bwm', 'sync', 'log', 'rhrs', 'pms', 'perf', 'reefer', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders', 'dockmail', 'aconis'].includes(S.view)) ? 'page' : 'false'));
+  document.querySelectorAll('[data-v]').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view || (a.hasAttribute('data-more') && ['alerts', 'bwm', 'sync', 'log', 'rhrs', 'pms', 'perf', 'reefer', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders', 'dockmail', 'aconis', 'spares'].includes(S.view)) ? 'page' : 'false'));
   const c = counts(), n = c.over + c.inbox + c.stale; document.querySelectorAll('[data-cnt]').forEach(x => { x.hidden = !n; x.textContent = n });
   const st = db.status;
-  if (isBiolab() && S.view !== 'aconis') {
+  if (isBiolab() && !['aconis', 'spares'].includes(S.view)) {
     markTiles(m, S.view);
     m.insertAdjacentHTML('afterbegin', terminal(st, c.over));
   }
