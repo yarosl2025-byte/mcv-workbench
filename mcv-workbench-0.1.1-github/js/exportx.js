@@ -2,6 +2,7 @@
 // and a few sections (tasks, faults, notes) add a full-detail sheet. Files are built on the device.
 import * as db from './store.js';
 import { orderSheets } from './orders.js';
+import { dockmailSheets } from './dockmail.js';
 
 /* ---------- minimal .xlsx writer (OOXML in a store-only zip) ---------- */
 const enc = new TextEncoder();
@@ -120,7 +121,7 @@ function handoverSheet() {
       (entry.updates || []).map(update => update.date + ': ' + update.text).join('\n'), entry.from, entry.to]),
   ] };
 }
-const ONLY = { plan: () => [tasksSheet()], notes: () => [notesSheet()], handover: () => [handoverSheet()], orders: orderSheets };
+const ONLY = { plan: () => [tasksSheet()], notes: () => [notesSheet()], handover: () => [handoverSheet()], orders: orderSheets, dockmail: dockmailSheets };
 const EXTRA = { equip: () => [faultsSheet()], tanks: () => [soundingsSheet(), robSheet()].filter(Boolean), lube: () => [lubeSheet()] };
 const ALWAYS = new Set(['equip', 'tanks', 'lube']);
 const NONE = new Set(['today', 'ship', 'more', 'sync', 'urgency', 'icons', 'biolab']);
