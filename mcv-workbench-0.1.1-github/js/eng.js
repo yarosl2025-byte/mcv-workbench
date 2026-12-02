@@ -225,8 +225,8 @@ function fuelPeriod(meta, range) {
   return `<section class="card"><h2>${tr("fuel.period")}</h2>
   <div class="note mt">${tr("fuel.period.dates")}</div>
   <form id="fuel-period" class="fg mt">
-    <label class="f">${tr("fuel.period.from")}<input type="date" name="from" value="${esc(from)}" required></label>
-    <label class="f">${tr("fuel.period.to")}<input type="date" name="to" value="${esc(to)}" required></label>
+    <label class="f">${tr("fuel.period.from")}<input type="datetime-local" step="60" name="from" value="${esc(from)}" required></label>
+    <label class="f">${tr("fuel.period.to")}<input type="datetime-local" step="60" name="to" value="${esc(to)}" required></label>
     <div class="f" style="justify-content:flex-end"><button class="btn pri">${tr("fuel.period.calculate")}</button></div>
   </form>
   <div class="mt" role="region" aria-label="${tr("fuel.period.result")}" aria-live="polite">${range ? fuelPeriodResult(meta, from, to) : ''}</div>
@@ -234,10 +234,13 @@ function fuelPeriod(meta, range) {
 }
 
 function fuelPeriodResult(meta, from, to) {
-  const start = Date.parse(from + 'T00:00:00Z');
-  // A reading at the next midnight closes the last selected day.
-  const end = Date.parse(to + 'T00:00:00Z') + 86400000;
-  if (!Number.isFinite(start) || !Number.isFinite(end) || from > to) {
+  const parseUtc = s => {
+    const m = String(s || '').trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?$/);
+    return m ? Date.parse(`${m[1]}T${m[2]}:${m[3] || '00'}Z`) : NaN;
+  };
+  const start = parseUtc(from);
+  const end = parseUtc(to);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
     return `<div class="banner">${tr("fuel.period.invalid")}</div>`;
   }
   const byTime = new Map();
@@ -314,7 +317,7 @@ function fuelPeriodResult(meta, from, to) {
   const missing = primary.some(part => part.value == null);
   const stamp = time => new Date(time).toISOString().slice(0, 16).replace('T', ' ');
   const intervalText = part => part.first == null ? '—' : stamp(part.first) + ' → ' + stamp(part.last);
-  return `<div class="note">${mixed ? tr("fuel.period.coverageMixed") : tr("fuel.period.coverage", {0: stamp(coverage.first), 1: stamp(coverage.last)})}</div>
+  return `<div class="note">${mixed ? tr("fuel.period.coverageMixed") : tr("fuel.period.coverage", {0: stamp(coverage.first), 1: stamp(coverage.last), 2: num((coverage.last - coverage.first) / 36e5, 2)})}</div>
   ${partial ? `<div class="banner mt">${tr("fuel.period.partial")}</div>` : ''}
   ${reset || inconsistent ? `<div class="banner mt">${tr("fuel.period.reset")}</div>` : ''}
   ${missing && !reset && !inconsistent ? `<div class="banner mt">${tr("fuel.period.missing")}</div>` : ''}
