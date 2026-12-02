@@ -215,12 +215,126 @@ function dgDetail(t) {
 /* =================== Расход топлива (StarConnect flowmeters) =================== */
 const fuelDays = () => db.all('fuel').filter(r => r.id.startsWith('day-')).map(r => ({ ...r, date: r.id.slice(4) })).sort((a, b) => a.date.localeCompare(b.date));
 const CNT = [['eng1', 'ENG 1'], ['aein', 'AE INLET'], ['aeout', 'AE OUTLET'], ['mgo', 'AE INLET MGO'], ['b1', 'BLR 1'], ['b2', 'BLR 2']];
+const starConnectCounters = meta => (meta?.counters || []).map(([at, eng1, aein, aeout, mgo, b1, b2]) =>
+  ({ at: at.slice(0, 16), eng1, aein, aeout, mgo, b1, b2, src: 'StarConnect' }));
+const savedCounters = () => db.all('fuel').filter(r => r.id.startsWith('cnt-'));
+const fuelNet = (supply, returnFlow) => supply == null || returnFlow == null ? null : supply - returnFlow;
+
+function fuelPeriod(meta, range) {
+  const { from = '', to = '' } = range || {};
+  return `<section class="card"><h2>${tr("fuel.period")}</h2>
+  <div class="note mt">${tr("fuel.period.dates")}</div>
+  <form id="fuel-period" class="fg mt">
+    <label class="f">${tr("fuel.period.from")}<input type="date" name="from" value="${esc(from)}" required></label>
+    <label class="f">${tr("fuel.period.to")}<input type="date" name="to" value="${esc(to)}" required></label>
+    <div class="f" style="justify-content:flex-end"><button class="btn pri">${tr("fuel.period.calculate")}</button></div>
+  </form>
+  <div class="mt" role="region" aria-label="${tr("fuel.period.result")}" aria-live="polite">${range ? fuelPeriodResult(meta, from, to) : ''}</div>
+  </section>`;
+}
+
+function fuelPeriodResult(meta, from, to) {
+  const start = Date.parse(from + 'T00:00:00Z');
+  // A reading at the next midnight closes the last selected day.
+  const end = Date.parse(to + 'T00:00:00Z') + 86400000;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || from > to) {
+    return `<div class="banner">${tr("fuel.period.invalid")}</div>`;
+  }
+  const byTime = new Map();
+  for (const row of [...starConnectCounters(meta), ...savedCounters()]) {
+    const at = String(row.at || '');
+    const time = Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(at) ? at : at + 'Z');
+    if (!Number.isFinite(time) || time < start || time > end) continue;
+    const readings = byTime.get(time) || {};
+    for (const [key] of CNT) {
+      if (Number.isFinite(row[key]) && row[key] >= 0) readings[key] = row[key];
+    }
+    if (Object.keys(readings).length) byTime.set(time, readings);
+  }
+  const times = [...byTime.keys()].sort((a, b) => a - b);
+  if (times.length < 2) return `<div class="banner">${tr("fuel.period.empty")}</div>`;
+
+  let reset = false, inconsistent = false, noise = false;
+  const delta = keys => {
+    const common = times.filter(time => keys.every(key => byTime.get(time)[key] != null));
+    const result = { first: common[0] ?? null, last: common.at(-1) ?? null, values: null };
+    if (common.length < 2) return result;
+    for (const key of keys) {
+      let previous = null;
+      for (const time of times) {
+        if (time < result.first || time > result.last) continue;
+        const current = byTime.get(time)[key];
+        if (current == null) continue;
+        if (previous != null && current < previous) { reset = true; return result }
+        previous = current;
+      }
+    }
+    result.values = Object.fromEntries(keys.map(key => [key, byTime.get(result.last)[key] - byTime.get(result.first)[key]]));
+    return result;
+  };
+  // Existing counter checks identify about 2 kg/h of noise. Larger negative balances stay invalid.
+  const balance = (raw, interval) => {
+    const result = { first: interval.first, last: interval.last, value: null };
+    if (raw == null || interval.first == null) return result;
+    const tolerance = Math.max(.001, .002 * (interval.last - interval.first) / 36e5);
+    if (raw < -tolerance) { inconsistent = true; return result }
+    if (raw < 0) { raw = 0; noise = true }
+    result.value = raw;
+    return result;
+  };
+  const single = key => {
+    const interval = delta([key]);
+    return { first: interval.first, last: interval.last, value: interval.values?.[key] ?? null };
+  };
+  const sameInterval = (a, b) => a.first != null && a.first === b.first && a.last === b.last;
+  const subtotal = parts => {
+    const first = parts[0].first, last = parts[0].last;
+    const aligned = parts.every(part => sameInterval(parts[0], part));
+    return { first: aligned ? first : null, last: aligned ? last : null,
+      value: aligned && parts.every(part => part.value != null) ? parts.reduce((sum, part) => sum + part.value, 0) : null };
+  };
+
+  const dgInterval = delta(['aein', 'aeout']);
+  const dgShared = balance(dgInterval.values ? fuelNet(dgInterval.values.aein, dgInterval.values.aeout) : null, dgInterval);
+  const meInterval = delta(['eng1', 'aein', 'aeout']);
+  const meAe = balance(meInterval.values ? fuelNet(meInterval.values.aein, meInterval.values.aeout) : null, meInterval);
+  const me = balance(meInterval.values && meAe.value != null ? fuelNet(meInterval.values.eng1, meAe.value) : null, meInterval);
+  const dgMgo = single('mgo'), boiler1 = single('b1'), boiler2 = single('b2');
+  const primary = [me, dgShared, dgMgo, boiler1, boiler2];
+  const dgTotal = subtotal([dgShared, dgMgo]), total = subtotal(primary);
+  const rows = [
+    ['fuel.period.me', me], ['fuel.period.dgShared', dgShared], ['fuel.period.dgMgo', dgMgo],
+    ['fuel.period.dgTotal', dgTotal], ['fuel.period.boiler1', boiler1], ['fuel.period.boiler2', boiler2],
+    ['fuel.period.total', total],
+  ];
+  const intervals = primary.filter(part => part.first != null);
+  const mixed = intervals.some(part => !sameInterval(intervals[0], part));
+  const coverage = intervals[0] || { first: times[0], last: times.at(-1) };
+  const partial = primary.some(part => part.first !== start || part.last !== end);
+  const missing = primary.some(part => part.value == null);
+  const stamp = time => new Date(time).toISOString().slice(0, 16).replace('T', ' ');
+  const intervalText = part => part.first == null ? '—' : stamp(part.first) + ' → ' + stamp(part.last);
+  return `<div class="note">${mixed ? tr("fuel.period.coverageMixed") : tr("fuel.period.coverage", {0: stamp(coverage.first), 1: stamp(coverage.last)})}</div>
+  ${partial ? `<div class="banner mt">${tr("fuel.period.partial")}</div>` : ''}
+  ${reset || inconsistent ? `<div class="banner mt">${tr("fuel.period.reset")}</div>` : ''}
+  ${missing && !reset && !inconsistent ? `<div class="banner mt">${tr("fuel.period.missing")}</div>` : ''}
+  ${mixed ? `<div class="banner mt">${tr("fuel.period.mixed")}</div>` : ''}
+  <div class="scroll mt"><table class="mtab"><thead><tr><th scope="col">${tr("fuel.period.mechanism")}</th><th scope="col">${tr("fuel.period.interval")}</th><th scope="col">${tr("fuel.period.tonnes")}</th></tr></thead>
+  <tbody>${rows.map(([key, part]) => `<tr><th scope="row">${tr(key)}</th><td class="small">${intervalText(part)}</td><td>${key === 'fuel.period.total' || key === 'fuel.period.dgTotal' ? `<b>${num(part.value, 3)}</b>` : num(part.value, 3)}</td></tr>`).join('')}</tbody></table></div>
+  ${noise ? `<div class="note mt">${tr("fuel.period.noise")}</div>` : ''}
+  <div class="note mt">${tr("fuel.period.grade")}</div>`;
+}
+
 export function fuelView() {
   const meta = db.get('fuel/meta'), S = C.S;
-  if (!meta) return `<div><h1>${tr("s586")}</h1></div><div class="banner">${tr("s913")}</div>`;
+  const fuelTabs = [['sum', tr("s914")], ['day', tr("s915")], ['cnt', tr("s916")], ['period', tr("fuel.period")]];
+  if (S.fuTab === 'period' || !meta && savedCounters().length) {
+    return `<div><h1>${tr("s586")}</h1></div>${meta ? tabs('futab', 'period', fuelTabs) : ''}${fuelPeriod(meta, S.fuelRange)}`;
+  }
+  if (!meta) return `<div><h1>${tr("s586")}</h1></div><div class="banner">${tr("s913")}</div>${fuelPeriod(meta, S.fuelRange)}`;
   const D = fuelDays(), T = meta.totals;
   return `<div><h1>${tr("s586")}</h1><div class="sub">${esc(meta.source)} · ${dd(meta.from)} — ${dd(meta.to)} (UTC)</div></div>
-  ${tabs('futab', S.fuTab, [['sum', tr("s914")], ['day', tr("s915")], ['cnt', tr("s916")]])}
+  ${tabs('futab', S.fuTab, fuelTabs)}
   ${S.fuTab === 'day' ? fuelDaily(D) : S.fuTab === 'cnt' ? fuelCounters(meta) : `
   <section class="card"><h2>${tr("s926")}</h2><div class="grid4 mt">${stat(tr("s855"), num(T.ME, 1), tr("s917"))}${stat(tr("s527"), num(T['AE HFO'], 1), tr("s918") + num(T['AE MGO'], 3))}${stat(tr("s919"), num(T['Boiler 1'], 1), tr("s186"))}${stat(tr("s920"), num(meta.steady.sfoc, 1), tr("s921") + meta.steady.h + tr("s415"))}</div></section>
   <section class="card"><h2>${tr("s927")}</h2><div class="list mt">${meta.findings.map(f => `<div class="t"><div class="tb"><span class="small" style="color:var(--ink)">${esc(f)}</span></div></div>`).join('')}</div></section>
@@ -244,9 +358,9 @@ function fuelDaily(D) {
   </tbody></table></div><div class="note">${tr("s961")}</div></section>`;
 }
 function fuelCounters(meta) {
-  const mine = db.all('fuel').filter(r => r.id.startsWith('cnt-')).sort((a, b) => a.at.localeCompare(b.at));
-  const base = meta.counters.slice(-1)[0], all = [...meta.counters.map(r => ({ at: r[0].slice(0, 16), eng1: r[1], aein: r[2], aeout: r[3], mgo: r[4], b1: r[5], b2: r[6], src: 'StarConnect' })), ...mine.map(r => ({ ...r, src: tr("s962") }))].sort((a, b) => a.at.localeCompare(b.at));
-  const dlt = (a, b) => { const h = (Date.parse(b.at) - Date.parse(a.at)) / 36e5, d = k => b[k] != null && a[k] != null ? b[k] - a[k] : null, ae = d('aein') != null && d('aeout') != null ? d('aein') - d('aeout') : null, me = d('eng1') != null && ae != null ? d('eng1') - ae : null; return { h, me, ae, mgo: d('mgo'), b1: d('b1') } };
+  const mine = savedCounters();
+  const base = meta.counters.slice(-1)[0], all = [...starConnectCounters(meta), ...mine.map(r => ({ ...r, src: tr("s962") }))].sort((a, b) => a.at.localeCompare(b.at));
+  const dlt = (a, b) => { const h = (Date.parse(b.at) - Date.parse(a.at)) / 36e5, d = k => b[k] != null && a[k] != null ? b[k] - a[k] : null, ae = fuelNet(d('aein'), d('aeout')), me = fuelNet(d('eng1'), ae); return { h, me, ae, mgo: d('mgo'), b1: d('b1') } };
   const last = all[all.length - 1], prev = all[all.length - 2], dl = prev ? dlt(prev, last) : null;
   return `<section class="card"><h2>${tr("s969")}</h2><div class="note">${tr("s970")}</div>
    <form id="cntf" class="fg mt"><label class="f">${tr("s971")}<input type="datetime-local" name="at" required></label>${CNT.map(([k, l]) => `<label class="f">${tr("s963", {0: (l)})}<input type="number" step="any" inputmode="decimal" name="${k}" placeholder="${base ? num(base[CNT.findIndex(c => c[0] === k) + 1], 3).replace(/\s/g, '') : ''}"></label>`).join('')}<div class="f" style="justify-content:flex-end"><button class="btn pri">${tr("s972")}</button></div></form></section>
@@ -342,6 +456,11 @@ function updateSearch(field) {
 export function onChange(e) { return updateSearch(e.target) }
 export function onSubmit(id, f) {
   const S = C.S;
+  if (id === 'fuel-period') {
+    S.fuelRange = { from: String(f.get('from') || ''), to: String(f.get('to') || '') };
+    C.render();
+    return true;
+  }
   if (id === 'notef') {
     const text = String(f.get('text') || '').trim(); if (!text) { C.toast(tr("s1024")); return true }
     if (S.dict) dict(false);
