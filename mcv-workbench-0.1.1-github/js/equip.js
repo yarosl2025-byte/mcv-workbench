@@ -146,8 +146,7 @@ function faults() {
   ${chips('tsst', S.tsSt, [['', tr("s1127") + CS.length], ['act', tr("s1128") + act], ['done', tr("s1129")], ['hist', tr("s1080")]])}
   <div class="chips mt"><select class="search" style="width:auto" id="tsg"><option value="">${tr("s1132")}</option>${GROUPS.map(g => `<option value="${g[0]}"${S.tsG === g[0] ? ' selected' : ''}>${g[1]}</option>`).join('')}</select>
   <select class="search" style="width:auto" id="tssrc"><option value="">${tr("s1133")}</option><option value="notion"${S.tsSrc === 'notion' ? ' selected' : ''}>Defect Tracker</option><option value="chat"${S.tsSrc === 'chat' ? ' selected' : ''}>${tr("s1134")}</option><option value="mail"${S.tsSrc === 'mail' ? ' selected' : ''}>${tr("s10")}</option></select></div>
-  <section class="card"><div class="row between"><h2>${tr("s1135", {7: (L.length)})}</h2></div><div class="list mt">${L.map(caseRow).join('') || ("<div class=\"empty\">" + tr("s403") + "</div>")}</div>
-  <div class="note">${tr("s1136")}</div></section>`;
+  <section class="card"><div class="row between"><h2>${tr("s1135", {7: (L.length)})}</h2></div><div class="list mt">${L.map(caseRow).join('') || ("<div class=\"empty\">" + tr("s403") + "</div>")}</div></section>`;
 }
 export function equipView() {
   const S = C.S;

@@ -1289,7 +1289,6 @@ export const messages = {
   s1133: { en: "All sources", ru: "Все источники" },
   s1134: { en: "Claude discussions", ru: "Разборы с Claude" },
   s1135: { en: "Cases ({7})", ru: "Случаи ({7})" },
-  s1136: { en: "History records come from email subjects and message counts. Use Copy email query to retrieve the thread, then complete the cause and repair fields.", ru: "Записи «История» собраны из заголовков и счётчика писем в почтовом архиве. Причины и ремонт там не пересказаны — для них есть кнопка «Копировать запрос для почты»: вставь его мне, и я прочитаю цепочку и дополню запись." },
   s1137: { en: "Equipment tree", ru: "Узлы" },
   s1138: { en: "Faults", ru: "Неисправности" },
   s1139: { en: "PMS equipment, equipment cards and searchable fault history", ru: "Узлы из PMS, карточки и история неисправностей с поиском" },
