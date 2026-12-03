@@ -76,7 +76,7 @@ export async function importAll(json) {
       if (!cur || cur.deleted) continue;
       await writeRec({ path: r.path, body: { ...cur.body, ...r.body }, updated: r.updated > cur.updated ? r.updated : new Date().toISOString(), deleted: false, dirty: 1 }); n++; continue;
     }
-    if (!cur || r.updated > cur.updated) { await writeRec({ ...r, dirty: 1 }); n++ }
+    if (!cur || r.updated > cur.updated) { await writeRec({ ...r, deleted: !!r.deleted, dirty: 1 }); n++ }
   }
   countPending(); emit(docs.map(d => d.path)); schedule(500); return n;
 }
@@ -125,7 +125,7 @@ export function syncNow() {
     if (cur.length) chunks.push(cur);
     for (const chunk of chunks) {
       const r = await fetch(base + '?on_conflict=space,path', { method: 'POST', headers: headers({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-        body: JSON.stringify(chunk.map(d => ({ space: remote.space, path: d.path, body: d.body, updated: d.updated, deleted: d.deleted }))) });
+        body: JSON.stringify(chunk.map(d => ({ space: remote.space, path: d.path, body: d.body, updated: d.updated, deleted: !!d.deleted }))) });   // PostgREST needs the same keys in every row
       if (!r.ok) throw new Error('Облако: ' + r.status + ' ' + (await r.text()).slice(0, 160));
       for (const d of chunk) { const cur = mem.get(d.path); if (cur && cur.updated === d.updated) await writeRec({ ...cur, dirty: 0 }) }
     }
