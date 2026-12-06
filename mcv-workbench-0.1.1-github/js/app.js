@@ -19,7 +19,7 @@ import * as PREVIEW from './preview-views.js';
 import * as SHIP from './ship.js';
 import { downloadView, exportBar } from './exportx.js';
 
-const VERSION = '0.15.3';
+const VERSION = '0.15.4';
 const TASK_PRIORITIES = localized(() => ({ urgent: tr("s1"), medium: tr("s2"), later: tr("s3"), '': tr("s4") }));
 const PRIORITY_ORDER = Object.keys(TASK_PRIORITIES);
 const LEGACY_PRIORITY = { 1: 'medium', 2: 'medium', 3: 'later', 4: '' }; // 'urgent' is only ever set by hand
@@ -72,7 +72,7 @@ SHIP.init({ today, add, diff, pmsJobs, tasks: live });
 EQ.init({ S, render: () => render(), refresh: () => requestRender(), toast: (m, p) => toast(m, p), put: (a, b) => put(a, b) });
 HO.init({ S, today, uid, esc, render, refresh: requestRender, toast, put,
   attachments: { html: attHtml, open: openAtt, store: storeAttachment } });
-ORD.init({ S, esc, render, refresh: requestRender, toast });
+ORD.init({ S, esc, render, refresh: requestRender, toast, today, uid });
 DM.init({ esc, render, refresh: requestRender, toast, put });
 FC.init({ S, render: () => render() });
 ENG.init({ S, render: () => render(), refresh: () => requestRender(), toast: (m, p) => toast(m, p), put: (a, b) => put(a, b), feed: t => feed(t), openTask: (title, note) => { openEd(null); const f = $('#edf'); if (f) { f.title.value = title; f.note.value = note } } });
@@ -1158,7 +1158,7 @@ document.addEventListener('change', e => {
 document.addEventListener('submit', e => {
   e.preventDefault(); const id = e.target.id, f = new FormData(e.target);
   for (const field of e.target.elements) uncommitted.delete(field);
-  if (ENG.onSubmit(id, f) || EQ.onSubmit(id, f) || HO.onSubmit(id, f) || FC.onSubmit(id, f)) return;
+  if (ENG.onSubmit(id, f) || EQ.onSubmit(id, f) || HO.onSubmit(id, f) || ORD.onSubmit(id, f) || FC.onSubmit(id, f)) return;
   if (id === 'edf' && S.edit) { const t = { ...S.edit.t }, prev = S.edit.isNew ? { id: t.id, _new: true } : { ...S.tasks.get(t.id) };
     for (const k of ['title', 'cat', 'day', 'due', 'slot', 'status', 'waiting', 'owner', 'repeat', 'note']) t[k] = String(f.get(k) || '').trim();
     if (f.has('reply')) t.reply = true; else delete t.reply;

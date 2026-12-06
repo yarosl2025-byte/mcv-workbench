@@ -143,7 +143,7 @@ export function downloadView(view, root) {
 }
 
 export function exportBar(view, root, label) {
-  if (view === 'orders' && root.querySelector('#ord-loading')) return '';
+  if (view === 'orders' && root.querySelector('#ord-loading, #approved-quotations')) return '';
   const any = !NONE.has(view) && (ONLY[view] || ALWAYS.has(view) || root.querySelector('table, .lg, .t'));
   return any ? `<div class="xl-bar"><button type="button" class="btn ghost" data-act="xlsx" data-icon="download">${label}</button></div>` : '';
 }

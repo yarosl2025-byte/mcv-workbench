@@ -130,7 +130,7 @@ a.stat,a.t,a.banner{color:inherit;text-decoration:none}
 .banner.red{border-color:#4A2630;background:#2A1A20;color:#F7A1A9}
 .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}
 .tabs button{border:0;background:transparent;color:var(--mute);padding:10px 14px;min-height:44px;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.tabs button:is([aria-selected=true],[aria-pressed=true]){color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
 .kv{display:grid;grid-template-columns:max-content 1fr max-content 1fr;gap:6px 16px;font-size:14px}
 .kv span{color:var(--mute)}
 .fg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -172,6 +172,10 @@ tr.lowrow td{color:#F7A1A9}
 .mtab thead th{position:sticky;top:0;background:var(--p1)}
 .mtab .stick{position:sticky;left:0;background:var(--p1);text-align:left;z-index:1;max-width:190px;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:500}
 .mtab th.now{color:var(--acc)}
+#approved-quotations table{width:100%}
+#approved-quotations [data-act="quote-supplier"][aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+#approved-quotations td:last-child,#quote-ledger td:nth-child(5),#quote-ledger td:nth-child(7){white-space:pre-line;text-align:left;min-width:10ch;overflow-wrap:anywhere}
+#quote-ledger td:last-child{white-space:nowrap;text-align:right}
 table.rob th small{display:block;font-size:11px;color:var(--mute);font-weight:400}
 table.rob input{width:84px;min-height:38px;border-radius:8px;border:1px solid var(--line);background:var(--p2);padding:0 8px;font-size:15px;text-align:right}
 table.rob td,table.rob th{vertical-align:middle;padding:6px 8px}

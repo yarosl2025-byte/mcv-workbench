@@ -1,6 +1,7 @@
 import { t as tr } from './i18n.js';
 import { decorateIcons } from './icons.js';
 import * as db from './store.js';
+import * as QUOTE from './quotes.js';
 
 const TYPES = new Map([
   ['Order', 'order'], ['Request', 'request'], ['Requisition', 'requisition'],
@@ -16,6 +17,7 @@ const normalize = value => String(value ?? '').toLowerCase().replace(/[\s\-\/_.]
 const lowerText = values => values.join('\n').toLowerCase();
 
 let C, index, timer;
+let tab = 'lookup';
 let revision = 0, requestedRevision = -1;
 const state = {
   query: '', type: '', status: '', open: false, sort: 'newest', limit: FIRST_PAGE,
@@ -24,6 +26,7 @@ const state = {
 
 export function init(ctx) {
   C = ctx;
+  QUOTE.init(ctx);
   db.on(paths => { if (paths.some(path => path.startsWith('orders/'))) revision++ });
 }
 
@@ -285,20 +288,30 @@ function detail(entry, data) {
   </div>`;
 }
 
-function ordersView() {
+function lookupView() {
   const data = orderIndex();
-  if (!data) return '<h1>' + tr('ord.name') + '</h1><p id="ord-loading" class="note" role="status">' + tr('ord.loading') + '</p>';
+  if (!data) return '<p id="ord-loading" class="note" role="status">' + tr('ord.loading') + '</p>';
   const selected = data.entries.get(state.selected);
   if (selected) return detail(selected, data);
   const meta = db.get('orders_meta/meta');
-  return `<h1>${tr('ord.name')}</h1>
-    <div class="row note"><span>${tr('ord.records', { 0: data.entries.size })}</span>
+  return `<div class="row note"><span>${tr('ord.records', { 0: data.entries.size })}</span>
       ${meta?.generated ? '<span>' + tr('ord.generated', { 0: C.esc(meta.generated) }) + '</span>' : ''}</div>
     ${data.entries.size ? controls(data) + '<div id="ord-list" class="list">' + list(data) + '</div>'
       : '<p class="empty">' + tr('ord.empty') + '</p>'}`;
 }
 
+function ordersView() {
+  const tabs = ['lookup', 'approved'].map(key => `<button type="button" id="orders-tab-${key}"
+    data-act="ord-tab" data-k="${key}" aria-controls="orders-panel" aria-pressed="${tab === key}">${tr('quote.' + key)}</button>`).join('');
+  return `<h1>${tr('ord.name')}</h1>
+    <div class="tabs" role="group" aria-label="${tr('ord.name')}">${tabs}</div>
+    <div id="orders-panel" class="mt" role="region" aria-labelledby="orders-tab-${tab}">
+      ${tab === 'approved' ? QUOTE.view() : lookupView()}
+    </div>`;
+}
+
 export const VIEWS = { orders: ordersView };
+export const onSubmit = QUOTE.onSubmit;
 
 function refreshList() {
   clearTimeout(timer);
@@ -330,8 +343,13 @@ function copyCode() {
 }
 
 export function onClick(action, element) {
+  if (tab === 'approved' && QUOTE.onClick(action, element)) return true;
   const value = element.dataset.k;
   switch (action) {
+    case 'ord-tab':
+      tab = value;
+      show('#orders-tab-' + tab);
+      break;
     case 'ord-view':
       Object.assign(state, { selected: value, lineQuery: '', lineState: '' });
       show('[data-act="ord-back"]');
