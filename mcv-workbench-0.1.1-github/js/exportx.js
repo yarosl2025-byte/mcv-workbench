@@ -136,14 +136,15 @@ export function sheetsFor(view, root) {
 export function downloadView(view, root) {
   const sheets = sheetsFor(view, root);
   if (!sheets.length) return false;
+  const name = view === 'orders' && root.querySelector('#approved-quotations') ? 'approved-quotations' : view;
   const l = document.createElement('a'), u = URL.createObjectURL(xlsxBlob(sheets));
-  l.href = u; l.download = `mcv-${view}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  l.href = u; l.download = `mcv-${name}-${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
   return true;
 }
 
 export function exportBar(view, root, label) {
-  if (view === 'orders' && root.querySelector('#ord-loading, #approved-quotations')) return '';
+  if (view === 'orders' && root.querySelector('#ord-loading')) return '';
   const any = !NONE.has(view) && (ONLY[view] || ALWAYS.has(view) || root.querySelector('table, .lg, .t'));
   return any ? `<div class="xl-bar"><button type="button" class="btn ghost" data-act="xlsx" data-icon="download">${label}</button></div>` : '';
 }

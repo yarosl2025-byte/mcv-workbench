@@ -73,16 +73,80 @@ function reconForm(reconciliation) {
   </form>`;
 }
 
-export function view() {
-  const { esc } = C;
+function supplierGroups() {
   const quotes = db.all(QUOTES).filter(item => Number.isSafeInteger(item.cents));
-  const suppliers = SUPPLIERS.map(([id, name]) => {
+  return SUPPLIERS.map(([id, name]) => {
     const reconciliation = db.get(RECON + '/' + id);
-    const records = quotes.filter(item => item.supplier === id);
+    const records = quotes
+      .filter(item => item.supplier === id)
+      .sort((a, b) => b.date.localeCompare(a.date) || a.ref.localeCompare(b.ref));
     const total = sum(records.map(item => item.cents));
     const statement = reconciliation?.cents ?? null;
     return { id, name: label(name, reconciliation), reconciliation, records, total, statement };
   });
+}
+
+const usd = cents => cents == null ? '' : Math.round(cents) / 100;
+
+export function quoteSheets() {
+  const suppliers = supplierGroups();
+  const count = sum(suppliers.map(group => group.records.length));
+  const total = sum(suppliers.map(group => group.total));
+  const statements = suppliers.map(group => group.statement).filter(value => value != null);
+  const statementTotal = statements.length ? sum(statements) : null;
+  const diff = statements.length === suppliers.length ? total - statementTotal : null;
+
+  const summary = {
+    name: 'Summary',
+    rows: [
+      ['Supplier', 'Approved Orders', 'Ship Log Total (USD)', 'Vendor Weekly List (USD)', 'Difference (USD)', 'Reconciled Date', 'Reconciliation Notes'],
+      ...suppliers.map(group => [
+        group.name,
+        group.records.length,
+        usd(group.total),
+        usd(group.statement),
+        group.statement == null ? '' : usd(group.total - group.statement),
+        group.reconciliation?.date || '',
+        group.reconciliation?.notes || '',
+      ]),
+      ['Total', count, usd(total), usd(statementTotal), usd(diff), '', ''],
+    ],
+  };
+
+  const allRecords = suppliers
+    .flatMap(group => group.records.map(item => ({ ...item, supplierName: group.name })))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.supplierName.localeCompare(b.supplierName) || a.ref.localeCompare(b.ref));
+
+  const allSheet = {
+    name: 'All Approved',
+    rows: [
+      ['No.', 'Supplier', 'Approval Date', 'Request No.', 'Quotation No.', 'Description', 'Amount (USD)', 'Notes'],
+      ...allRecords.map((item, i) => [
+        i + 1, item.supplierName, item.date, item.request || '', item.ref, item.description, usd(item.cents), item.notes || '',
+      ]),
+      ['', 'Total', '', '', '', '', usd(total), ''],
+    ],
+  };
+
+  const perSupplier = suppliers
+    .filter(group => group.records.length > 0)
+    .map(group => ({
+      name: group.name,
+      rows: [
+        ['No.', 'Approval Date', 'Request No.', 'Quotation No.', 'Description', 'Amount (USD)', 'Notes'],
+        ...group.records.map((item, i) => [
+          i + 1, item.date, item.request || '', item.ref, item.description, usd(item.cents), item.notes || '',
+        ]),
+        ['', '', '', '', 'Total', usd(group.total), ''],
+      ],
+    }));
+
+  return [summary, allSheet, ...perSupplier];
+}
+
+export function view() {
+  const { esc } = C;
+  const suppliers = supplierGroups();
   const rows = suppliers.map(group => `<tr><th scope="row" class="stick">
     <button type="button" class="btn" data-act="quote-supplier" data-k="${group.id}" aria-pressed="${supplier === group.id}">${esc(group.name)}</button></th>
     ${cells([group.records.length, money(group.total), money(group.statement),

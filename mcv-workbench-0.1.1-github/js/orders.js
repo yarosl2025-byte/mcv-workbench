@@ -424,6 +424,7 @@ export function onChange({ target }) {
 }
 
 export function orderSheets() {
+  if (tab === 'approved') return QUOTE.quoteSheets();
   const data = orderIndex();
   if (!data) return [];
   const headers = ['type', 'code', 'title', 'status', 'date', 'lines', 'category', 'supplier'];
