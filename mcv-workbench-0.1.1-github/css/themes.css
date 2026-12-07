@@ -389,6 +389,16 @@ html .urgency-chip .ico { margin:0; color:color-mix(in srgb,var(--u-color) 48%,v
 }
 .task-reply > .ico { margin:0 }
 .task-reply[aria-pressed="true"] { color:var(--ink); background:color-mix(in srgb,var(--u-reply) 27%,var(--p2)); border-color:var(--u-reply) }
+.task-card { flex-wrap:wrap }
+.task-card .tb { flex:1 1 0; min-width:0 }
+.task-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px }
+.task-act {
+  display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:2px 9px; font-size:12px;
+  border:1px solid var(--line); border-radius:8px; color:var(--mute); background:var(--p2);
+}
+.task-act > .ico { margin:0 }
+.task-act[aria-pressed="true"] { color:var(--ink); background:color-mix(in srgb,var(--u-high) 27%,var(--p2)); border-color:var(--u-high) }
+.task-act-urgent[aria-pressed="true"] { background:color-mix(in srgb,var(--u-crit) 27%,var(--p2)); border-color:var(--u-crit) }
 .reply-field { display:flex; align-items:center; gap:7px; min-height:32px }
 .task-colors { margin:0; padding:8px; border:1px solid var(--line); border-radius:var(--radius) }
 .task-colors label { display:inline-grid; width:33px; height:33px; place-items:center; position:relative; cursor:pointer }

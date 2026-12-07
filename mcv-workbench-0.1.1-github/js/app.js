@@ -19,7 +19,7 @@ import * as PREVIEW from './preview-views.js';
 import * as SHIP from './ship.js';
 import { downloadView, exportBar } from './exportx.js';
 
-const VERSION = '0.15.5';
+const VERSION = '0.15.6';
 const TASK_PRIORITIES = localized(() => ({ urgent: tr("s1"), medium: tr("s2"), later: tr("s3"), '': tr("s4") }));
 const PRIORITY_ORDER = Object.keys(TASK_PRIORITIES);
 const LEGACY_PRIORITY = { 1: 'medium', 2: 'medium', 3: 'later', 4: '' }; // 'urgent' is only ever set by hand
@@ -145,7 +145,12 @@ function card(t, opt = {}) {
   <span class="tag ${esc(t.cat)}">${esc(categoryText(t.cat))}</span>${t.prio == 1 ? '<span class="tag p1">P1</span>' : ''}${t.att && t.att.length ? `<span class="tag att-tag">${ico('file', { size: 12 })} ${t.att.length}</span>` : ''}
   ${o ? `<span class="tag warn">${tr("s70", {0: (diff(today(), t.due))})}</span>` : soon ? `<span class="tag warn">${tr("s71", {0: (dlong(t.due))})}</span>` : t.due && opt.showDue ? `<span class="small">${tr("s71", {0: (dlong(t.due))})}</span>` : ''}
   ${t.moved >= 2 ? `<span class="small">${tr("s72", {0: (t.moved)})}</span>` : ''}${t.status === 'wait' ? `<span class="small">${tr("s73", {0: (t.waiting ? ': ' + esc(t.waiting) : '')})}</span>` : ''}
-  ${t.repeat ? `<span class="small">${tr("s74")}</span>` : ''}${t.pmsClosed && t.status !== 'done' ? ("<span class=\"tag\" style=\"color:var(--blue)\">" + tr("s75") + "</span>") : t.pms && t.pms.some(p => p.ds === 'Overdue') ? ("<span class=\"tag warn\">" + tr("s76") + "</span>") : ''}${opt.day && t.day ? `<span class="small">${dshort(t.day)}</span>` : ''}</span></div>
+  ${t.repeat ? `<span class="small">${tr("s74")}</span>` : ''}${t.pmsClosed && t.status !== 'done' ? ("<span class=\"tag\" style=\"color:var(--blue)\">" + tr("s75") + "</span>") : t.pms && t.pms.some(p => p.ds === 'Overdue') ? ("<span class=\"tag warn\">" + tr("s76") + "</span>") : ''}${opt.day && t.day ? `<span class="small">${dshort(t.day)}</span>` : ''}</span>
+  ${t.status === 'done' ? '' : `<span class="task-actions">
+    <button type="button" class="task-act" data-act="t-work" aria-pressed="${t.status === 'doing'}">${ico('flag', { size: 13 })} ${tr("tk.work")}</button>
+    <button type="button" class="task-act" data-act="t-defer">${ico('clock', { size: 13 })} ${tr("tk.defer")}</button>
+    <button type="button" class="task-act task-act-urgent" data-act="t-urgent" aria-pressed="${t.pri === 'urgent'}">${ico('alert', { size: 13 })} ${tr("tk.urgent")}</button>
+  </span>`}</div>
   <button type="button" class="task-reply" data-act="reply" data-icon="reply" aria-label="${tr("s77")}" title="${tr("s77")}" aria-pressed="${t.reply === true}"></button></div>`;
 }
 const listOf = (arr, opt) => arr.length ? arr.map(t => card(t, opt)).join('') : ("<div class=\"empty\">" + tr("s78") + "</div>");
@@ -1015,6 +1020,26 @@ document.addEventListener('click', e => {
       if (next.reply === true) delete next.reply;
       else next.reply = true;
       saveTask(next, next.reply ? tr("s77") : tr("s629"), task);
+    }
+    return;
+  }
+  if (a === 't-work' || a === 't-defer' || a === 't-urgent') {
+    e.stopPropagation();
+    const task = S.tasks.get(el.closest('[data-id]').dataset.id);
+    if (!task) return;
+    const next = { ...task };
+    if (a === 't-work') {
+      next.status = task.status === 'doing' ? 'todo' : 'doing';
+      saveTask(next, next.status === 'doing' ? tr("tk.workDone") : tr("tk.workOff"), task);
+    } else if (a === 't-defer') {
+      // Postpone: push to tomorrow, back to the to-do list, no longer "in progress"; counts as a move.
+      next.day = add(today(), 1);
+      if (next.status === 'doing' || next.status === 'inbox') next.status = 'todo';
+      next.moved = (next.moved || 0) + 1;
+      saveTask(next, tr("tk.deferDone") + dshort(next.day), task);
+    } else {
+      if (next.pri === 'urgent') next.pri = ''; else next.pri = 'urgent';
+      saveTask(next, next.pri === 'urgent' ? tr("tk.urgentOn") : tr("tk.urgentOff"), task);
     }
     return;
   }
