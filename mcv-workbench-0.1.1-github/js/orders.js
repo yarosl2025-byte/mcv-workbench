@@ -412,6 +412,7 @@ export function onInput({ target }) {
 }
 
 export function onChange({ target }) {
+  if (tab === 'approved' && QUOTE.onChange({ target })) return true;
   switch (target.id) {
     case 'ord-open': state.open = target.checked; break;
     case 'ord-sort': state.sort = target.value; break;

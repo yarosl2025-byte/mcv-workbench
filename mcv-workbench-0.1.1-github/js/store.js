@@ -20,6 +20,41 @@ export const fileSet = (id, blob) => kvSet('att/' + id, blob);
 export const fileGet = id => kvGet('att/' + id);
 export const fileDel = id => req(store('kv', 'readwrite').delete('att/' + id));
 
+const quoteIndexKey = quoteId => 'quote-attachments/' + quoteId;
+const quoteBlobKey = (quoteId, fileId) => quoteIndexKey(quoteId) + '/' + fileId;
+export const quoteFiles = async quoteId => (await kvGet(quoteIndexKey(quoteId))) || [];
+export const quoteFileGet = (quoteId, fileId) => kvGet(quoteBlobKey(quoteId, fileId));
+
+function changeQuoteFiles(quoteId, change) {
+  return new Promise((resolve, reject) => {
+    const transaction = idb.transaction('kv', 'readwrite');
+    const kv = transaction.objectStore('kv'), key = quoteIndexKey(quoteId);
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error || new Error('Attachment transaction aborted'));
+    const read = kv.get(key);
+    read.onsuccess = () => {
+      const files = change(kv, read.result || []);
+      if (files.length) kv.put(files, key);
+      else kv.delete(key);
+    };
+  });
+}
+
+export function quoteFilesAdd(quoteId, files) {
+  return changeQuoteFiles(quoteId, (kv, current) => [...current, ...files.map(file => {
+    const id = crypto.randomUUID();
+    kv.put(file, quoteBlobKey(quoteId, id));
+    return { id, name: file.name, size: file.size };
+  })]);
+}
+
+export function quoteFileRemove(quoteId, fileId) {
+  return changeQuoteFiles(quoteId, (kv, current) => {
+    kv.delete(quoteBlobKey(quoteId, fileId));
+    return current.filter(file => file.id !== fileId);
+  });
+}
+
 export async function init() {
   idb = await new Promise((ok, no) => {
     const r = indexedDB.open(DB_NAME, DB_VER);

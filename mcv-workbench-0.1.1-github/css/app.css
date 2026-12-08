@@ -176,6 +176,8 @@ tr.lowrow td{color:#F7A1A9}
 #approved-quotations [data-act="quote-supplier"][aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 #approved-quotations td:last-child,#quote-ledger td:nth-child(5),#quote-ledger td:nth-child(7){white-space:pre-line;text-align:left;min-width:10ch;overflow-wrap:anywhere}
 #quote-ledger td:last-child{white-space:nowrap;text-align:right}
+#quote-ledger td:last-child .btn + .btn{margin-inline-start:4px}
+#quote-files .att-name{min-height:32px}
 table.rob th small{display:block;font-size:11px;color:var(--mute);font-weight:400}
 table.rob input{width:84px;min-height:38px;border-radius:8px;border:1px solid var(--line);background:var(--p2);padding:0 8px;font-size:15px;text-align:right}
 table.rob td,table.rob th{vertical-align:middle;padding:6px 8px}

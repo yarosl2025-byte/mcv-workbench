@@ -9,3 +9,5 @@
 - `index.html`, `css/`, `fonts/`, `icons/`, `manifest.webmanifest`, `sw.js` — оболочка (офлайн).
 - `js/store.js` — хранилище и синхронизация; `js/app.js` — экраны; `js/clo.js`, `js/tanks.js` — расчёты.
 - `supabase/setup.sql` — таблица для синхронизации.
+
+В **Orders → Approved Quotations** у сохранённой записи нажмите **Attachments → Add files**. Оригиналы до 25 МБ на файл можно скачать или удалить там же. Они остаются на текущем устройстве и не входят в облачную синхронизацию или резервную копию.

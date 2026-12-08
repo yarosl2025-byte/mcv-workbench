@@ -8,6 +8,7 @@ const SUPPLIERS = [
   ['other', ''],
 ];
 const QUOTES = 'approved-quotes', RECON = 'quote-reconciliation';
+const FILE_MAX = 25 * 1024 * 1024;
 const msg = key => tr('quote.' + key);
 const money = cents => cents == null ? '—' : formatNumber(cents / 100);
 const inputMoney = cents => cents == null ? '' : (cents / 100).toFixed(2);
@@ -15,6 +16,8 @@ const sum = values => values.reduce((total, value) => total + value, 0);
 
 let C;
 let supplier = SUPPLIERS[0][0], editor = null, pending = false;
+let filesPanel = null;
+const busyFiles = new Set();
 
 export function init(ctx) { C = ctx; }
 
@@ -57,6 +60,86 @@ function quoteForm() {
       ${notesField('notes', record.notes)}
     </div>${buttons()}
   </form>`;
+}
+
+function filesView() {
+  if (!filesPanel) return '';
+  const { id, files, failed } = filesPanel;
+  const record = db.get(QUOTES + '/' + id);
+  if (!record || record.supplier !== supplier) return '';
+  const disabled = busyFiles.has(id) || files === null ? ' disabled' : '';
+  return `<fieldset class="att">
+    <legend>${tr('att.title')} — ${C.esc(record.ref)}</legend>
+    ${files?.map(file => `<div class="att-row">
+      <button type="button" class="att-name" data-act="quote-file-download" data-k="${C.esc(file.id)}" title="${C.esc(file.name)}">${C.esc(file.name)}</button>
+      <button type="button" class="btn ghost att-x" data-act="quote-file-remove" data-k="${C.esc(file.id)}"${disabled}>${tr('att.remove')}</button>
+    </div>`).join('') || `<p class="note" role="status">${msg(failed ? 'fileError' : files ? 'noFiles' : 'filesLoading')}</p>`}
+    <button type="button" class="btn att-add" data-act="quote-file-pick"${disabled}>${msg('addFiles')}</button>
+    <input type="file" id="quote-files-input" multiple hidden>
+    <div class="small">${msg('filesLocal')}</div>
+  </fieldset>`;
+}
+
+function renderFiles() {
+  const root = document.getElementById('quote-files');
+  if (root) root.innerHTML = filesView();
+}
+
+async function loadFiles(panel, focus = false) {
+  try {
+    panel.files = await db.quoteFiles(panel.id);
+    panel.failed = false;
+  } catch {
+    panel.files = [];
+    panel.failed = true;
+  }
+  if (filesPanel !== panel) return;
+  renderFiles();
+  if (focus) document.querySelector('[data-act="quote-file-pick"]')?.focus();
+}
+
+async function changeFiles(id, change) {
+  if (busyFiles.has(id)) return;
+  busyFiles.add(id);
+  renderFiles();
+  try {
+    await change();
+  } catch {
+    C.toast(msg('fileError'));
+  } finally {
+    busyFiles.delete(id);
+    if (filesPanel?.id === id) await loadFiles(filesPanel, true);
+  }
+}
+
+async function downloadFile(quoteId, file) {
+  try {
+    const blob = await db.quoteFileGet(quoteId, file.id);
+    if (!blob) throw new Error('Missing attachment');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch {
+    C.toast(msg('fileError'));
+  }
+}
+
+export function onChange({ target }) {
+  const panel = filesPanel;
+  if (target.id !== 'quote-files-input' || !panel) return false;
+  const files = [...target.files].filter(file => {
+    if (file.size <= FILE_MAX) return true;
+    C.toast(tr('att.big', { 0: file.name }));
+    return false;
+  });
+  target.value = '';
+  if (files.length) changeFiles(panel.id, () => db.quoteFilesAdd(panel.id, files));
+  return true;
 }
 
 function reconForm(reconciliation) {
@@ -166,7 +249,8 @@ export function view() {
   const entries = detail.map((item, i) => `<tr>${cells([
     i + 1, esc(item.date), esc(item.request), esc(item.ref), esc(item.description),
     money(item.cents), esc(item.notes),
-    `<button class="btn" type="button" data-act="quote-edit" data-k="${esc(item.id)}">${msg('edit')}</button>`,
+    `<button class="btn" type="button" data-act="quote-edit" data-k="${esc(item.id)}">${msg('edit')}</button>
+    <button class="btn" type="button" data-act="quote-files" data-k="${esc(item.id)}" aria-controls="quote-files" aria-expanded="${filesPanel?.id === item.id}" aria-label="${tr('att.title')} — ${esc(item.ref)}">${tr('att.title')}</button>`,
   ])}</tr>`).join('');
   return `<div id="approved-quotations">
     <section class="card">
@@ -178,6 +262,7 @@ export function view() {
       <div class="row between"><h2 id="quote-supplier-title">${esc(group.name)}</h2>
         <div class="row"><button class="btn pri" type="button" data-act="quote-add">${msg('add')}</button>
         <button class="btn" type="button" data-act="quote-recon">${msg('reconcile')}</button></div></div>
+      <div id="quote-files">${filesView()}</div>
       ${entries ? table(['number', 'date', 'request', 'ref', 'description', 'amount', 'notes', 'actions'], entries) :
         `<p class="empty">${msg('empty')}</p>`}
     </section>
@@ -196,6 +281,7 @@ export function onClick(action, element) {
     case 'quote-supplier':
       supplier = element.dataset.k;
       editor = null;
+      filesPanel = null;
       show(`[data-act="quote-supplier"][data-k="${supplier}"]`);
       break;
     case 'quote-add':
@@ -208,6 +294,28 @@ export function onClick(action, element) {
       if (!original) return true;
       editor = { kind: 'quote', id, original };
       show('#quote-ref');
+      break;
+    }
+    case 'quote-files': {
+      const id = element.dataset.k;
+      if (db.get(QUOTES + '/' + id)?.supplier !== supplier) break;
+      filesPanel = filesPanel?.id === id ? null : { id, files: null };
+      document.querySelectorAll('[data-act="quote-files"]').forEach(button =>
+        button.setAttribute('aria-expanded', button.dataset.k === filesPanel?.id));
+      renderFiles();
+      if (filesPanel) loadFiles(filesPanel, true);
+      break;
+    }
+    case 'quote-file-pick':
+      document.getElementById('quote-files-input')?.click();
+      break;
+    case 'quote-file-download':
+    case 'quote-file-remove': {
+      const panel = filesPanel;
+      const file = panel?.files?.find(item => item.id === element.dataset.k);
+      if (!file) break;
+      if (action === 'quote-file-download') downloadFile(panel.id, file);
+      else if (confirm(msg('removeFile'))) changeFiles(panel.id, () => db.quoteFileRemove(panel.id, file.id));
       break;
     }
     case 'quote-recon':
