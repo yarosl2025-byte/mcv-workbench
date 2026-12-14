@@ -19,7 +19,7 @@ import * as PREVIEW from './preview-views.js';
 import * as SHIP from './ship.js';
 import { downloadView, exportBar } from './exportx.js';
 
-const VERSION = '0.15.7';
+const VERSION = '0.15.8';
 const TASK_PRIORITIES = localized(() => ({ urgent: tr("s1"), medium: tr("s2"), later: tr("s3"), '': tr("s4") }));
 const PRIORITY_ORDER = Object.keys(TASK_PRIORITIES);
 const LEGACY_PRIORITY = { 1: 'medium', 2: 'medium', 3: 'later', 4: '' }; // 'urgent' is only ever set by hand
@@ -72,7 +72,7 @@ SHIP.init({ today, add, diff, pmsJobs, tasks: live });
 EQ.init({ S, render: () => render(), refresh: () => requestRender(), toast: (m, p) => toast(m, p), put: (a, b) => put(a, b) });
 HO.init({ S, today, uid, esc, render, refresh: requestRender, toast, put,
   attachments: { html: attHtml, open: openAtt, store: storeAttachment } });
-ORD.init({ S, esc, render, refresh: requestRender, toast, today, uid });
+ORD.init({ S, esc, render, refresh: requestRender, toast, today, uid, shrinkImage });
 DM.init({ esc, render, refresh: requestRender, toast, put });
 FC.init({ S, render: () => render() });
 ENG.init({ S, render: () => render(), refresh: () => requestRender(), toast: (m, p) => toast(m, p), put: (a, b) => put(a, b), feed: t => feed(t), openTask: (title, note) => { openEd(null); const f = $('#edf'); if (f) { f.title.value = title; f.note.value = note } } });
@@ -919,6 +919,7 @@ function render(keepEdits = false) {
   }
   decorateIcons(m, S.view);
   if (S.view === 'handover') hydrateAtt('#ho-attachments');
+  ORD.afterRender(S.view === 'orders');
   document.querySelectorAll('[data-v]').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view || (a.hasAttribute('data-more') && ['alerts', 'bwm', 'sync', 'log', 'rhrs', 'pms', 'perf', 'reefer', 'oil', 'dg', 'fuel', 'notes', 'lochart', 'fuelco', 'equip', 'handover', 'orders', 'dockmail', 'aconis', 'spares'].includes(S.view)) ? 'page' : 'false'));
   const c = counts(), n = c.over + c.inbox + c.stale; document.querySelectorAll('[data-cnt]').forEach(x => { x.hidden = !n; x.textContent = n });
   const st = db.status;

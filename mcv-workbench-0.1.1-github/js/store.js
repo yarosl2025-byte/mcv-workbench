@@ -55,6 +55,55 @@ export function quoteFileRemove(quoteId, fileId) {
   });
 }
 
+const orderPhotoPrefix = 'order-photos/';
+const orderPhotoIndexKey = orderId => orderPhotoPrefix + orderId;
+const orderPhotoBlobKey = (orderId, photoId) => orderPhotoIndexKey(orderId) + '/' + photoId;
+export const orderPhotos = async orderId => (await kvGet(orderPhotoIndexKey(orderId))) || [];
+export const orderPhotoGet = (orderId, photoId) => kvGet(orderPhotoBlobKey(orderId, photoId));
+
+export async function orderPhotoCounts() {
+  const counts = new Map();
+  const keys = await req(store('kv').getAllKeys());
+  const indexKeys = keys.filter(k => typeof k === 'string' && k.startsWith(orderPhotoPrefix) && !k.slice(orderPhotoPrefix.length).includes('/'));
+  if (!indexKeys.length) return counts;
+  const kv = store('kv');
+  await Promise.all(indexKeys.map(k => req(kv.get(k)).then(list => {
+    if (Array.isArray(list) && list.length) counts.set(k.slice(orderPhotoPrefix.length), list.length);
+  })));
+  return counts;
+}
+
+function changeOrderPhotos(orderId, change) {
+  return new Promise((resolve, reject) => {
+    const transaction = idb.transaction('kv', 'readwrite');
+    const kv = transaction.objectStore('kv'), key = orderPhotoIndexKey(orderId);
+    let result = [];
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () => reject(transaction.error || new Error('Order photo transaction aborted'));
+    const read = kv.get(key);
+    read.onsuccess = () => {
+      result = change(kv, read.result || []);
+      if (result.length) kv.put(result, key);
+      else kv.delete(key);
+    };
+  });
+}
+
+export function orderPhotosAdd(orderId, items) {
+  return changeOrderPhotos(orderId, (kv, current) => [...current, ...items.map(({ blob, name, type, size }) => {
+    const id = crypto.randomUUID();
+    kv.put(blob, orderPhotoBlobKey(orderId, id));
+    return { id, name, type, size, addedAt: new Date().toISOString() };
+  })]);
+}
+
+export function orderPhotoRemove(orderId, photoId) {
+  return changeOrderPhotos(orderId, (kv, current) => {
+    kv.delete(orderPhotoBlobKey(orderId, photoId));
+    return current.filter(photo => photo.id !== photoId);
+  });
+}
+
 export async function init() {
   idb = await new Promise((ok, no) => {
     const r = indexedDB.open(DB_NAME, DB_VER);

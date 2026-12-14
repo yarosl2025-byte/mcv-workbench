@@ -1,5 +1,5 @@
 import { t as tr } from './i18n.js';
-import { decorateIcons } from './icons.js';
+import { decorateIcons, ico } from './icons.js';
 import * as db from './store.js';
 import * as QUOTE from './quotes.js';
 
@@ -9,7 +9,9 @@ const TYPES = new Map([
 ]);
 const ITEM_CODES = ['a', 'pn', 'dw', 'ino', 'ln'];
 const ITEM_COLUMNS = ['d', ...ITEM_CODES, 'mk', 'mdl', 'q', 'rq', 'dq', 'u', 'up', 'lt', 'cur', 'st', 'al', 'od', 'rd', 'dd'];
-const FIRST_PAGE = 60, PAGE_SIZE = 100, SEARCH_PAUSE = 120;
+const FIRST_PAGE = 60, PAGE_SIZE = 100, SEARCH_PAUSE = 120, PHOTO_MAX = 25 * 1024 * 1024;
+const isImageFile = file => /^image\//i.test(file.type) || /\.(jpe?g|png|webp|gif|heic|heif|bmp|avif)$/i.test(file.name || '');
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const typeLabel = type => tr('ord.type.' + TYPES.get(type));
 const statusOf = order => (order.type === 'Requisition' && order.stage) || order.status || '';
 const lineCount = order => order.items?.length || 0;
@@ -19,6 +21,10 @@ const lowerText = values => values.join('\n').toLowerCase();
 let C, index, timer;
 let tab = 'lookup';
 let revision = 0, requestedRevision = -1;
+let photoCounts = new Map(), photoCountsLoaded = false;
+let photosPanel = null, viewer = null;
+const busyPhotos = new Set();
+const photoUrls = new Map();
 const state = {
   query: '', type: '', status: '', open: false, sort: 'newest', limit: FIRST_PAGE,
   selected: '', lineQuery: '', lineState: '',
@@ -93,6 +99,13 @@ async function buildIndex(buildRevision) {
   index = { entries, codes, primary, reverse, receiptsAndDock, counts, statuses };
   if (!statuses.get(state.type)?.has(state.status)) state.status = '';
   if (!entries.has(state.selected)) state.selected = '';
+  if (!photoCountsLoaded) {
+    photoCountsLoaded = true;
+    db.orderPhotoCounts().then(countsMap => {
+      photoCounts = countsMap;
+      if (C.S.view === 'orders' && tab === 'lookup' && !state.selected) refreshList();
+    }).catch(() => { photoCountsLoaded = false; });
+  }
   performance.clearMeasures('orders-index');
   performance.measure('orders-index', { start, end: performance.now() });
   if (C.S.view === 'orders') C.refresh();
@@ -162,12 +175,14 @@ function statusChip(order) {
 
 function card({ entry: { order }, item }) {
   const { esc } = C;
+  const photos = photoCounts.get(order.id) || 0;
   return `<button type="button" class="card order-card" data-act="ord-view" data-k="${esc(order.id)}">
     <span class="meta"><span class="tag">${typeLabel(order.type)}</span><b>${esc(order.primary)}</b></span>
     ${order.title ? '<span class="tt">' + esc(order.title) + '</span>' : ''}
     <span class="meta">${statusChip(order)}
       ${order.date ? '<time>' + esc(order.date) + '</time>' : ''}
       <span>${tr('ord.lineCount', { 0: lineCount(order) })}</span>
+      ${photos ? `<span class="tag att-tag">${ico('camera', { size: 12 })} ${photos}</span>` : ''}
     </span>
     ${item?.d ? '<span class="note">' + esc(item.d) + '</span>' : ''}
   </button>`;
@@ -263,6 +278,189 @@ function lineTable(order) {
   </section>`;
 }
 
+function clearPhotoUrls() {
+  for (const url of photoUrls.values()) URL.revokeObjectURL(url);
+  photoUrls.clear();
+}
+
+function closeViewer() {
+  viewer = null;
+  document.getElementById('ord-photo-lightbox')?.remove();
+}
+
+function photosInner(orderId) {
+  const { esc } = C;
+  const panel = photosPanel?.orderId === orderId ? photosPanel : null;
+  const photos = panel?.photos ?? null;
+  const failed = !!panel?.failed;
+  const busy = busyPhotos.has(orderId) || photos === null;
+  const disabled = busy ? ' disabled' : '';
+  const count = photos?.length || 0;
+  const body = photos?.length
+    ? `<div class="order-photos-grid mt">${photos.map(photo => `<figure class="order-photo-item">
+        <button type="button" class="order-photo-thumb" data-act="ord-photo-view" data-k="${esc(photo.id)}" aria-label="${esc(photo.name)}">
+          <img data-ord-photo="${esc(photo.id)}" alt="${esc(photo.name)}" loading="lazy">
+        </button>
+        <figcaption class="order-photo-bar">
+          <span class="order-photo-name" title="${esc(photo.name)}">${esc(photo.name)}</span>
+          <button type="button" class="btn ghost order-photo-btn" data-act="ord-photo-download" data-k="${esc(photo.id)}" aria-label="${tr('ord.photoDownload')}" title="${tr('ord.photoDownload')}">${ico('download', { size: 15 })}</button>
+          <button type="button" class="btn ghost order-photo-btn" data-act="ord-photo-remove" data-k="${esc(photo.id)}" aria-label="${tr('att.remove')}" title="${tr('att.remove')}"${disabled}>${ico('trash', { size: 15 })}</button>
+        </figcaption>
+      </figure>`).join('')}</div>`
+    : `<p class="note mt" role="status">${tr(failed ? 'ord.photoError' : photos ? 'ord.noPhotos' : 'ord.photosLoading')}</p>`;
+  return `<div class="row between">
+      <h2>${tr('ord.photos')}${count ? ` (${count})` : ''}</h2>
+      <button type="button" class="btn pri" data-act="ord-photo-pick" data-icon="camera"${disabled}>${tr('ord.addPhotos')}</button>
+    </div>
+    <input type="file" id="ord-photos-input" accept="image/*" multiple hidden>
+    ${body}
+    <div class="small mt">${tr('ord.photosLocal')}</div>`;
+}
+
+function renderPhotos() {
+  const root = document.getElementById('ord-photos');
+  if (!root || !state.selected) return;
+  root.innerHTML = photosInner(state.selected);
+  decorateIcons(root, 'orders');
+  if (photosPanel?.orderId === state.selected && photosPanel.photos?.length) hydrateOrderPhotos(photosPanel);
+}
+
+async function getPhotoUrl(orderId, photoId) {
+  if (photoUrls.has(photoId)) return photoUrls.get(photoId);
+  const blob = await db.orderPhotoGet(orderId, photoId);
+  if (!blob) return '';
+  const url = URL.createObjectURL(blob);
+  if (photosPanel?.orderId === orderId) photoUrls.set(photoId, url);
+  else { URL.revokeObjectURL(url); return ''; }
+  return url;
+}
+
+function hydrateOrderPhotos(panel) {
+  const root = document.getElementById('ord-photos');
+  if (!root) return;
+  root.querySelectorAll('img[data-ord-photo]').forEach(img => {
+    const id = img.dataset.ordPhoto;
+    getPhotoUrl(panel.orderId, id).then(url => {
+      if (url && img.isConnected && photosPanel === panel) img.src = url;
+    }).catch(() => {});
+  });
+}
+
+async function loadOrderPhotos(panel) {
+  try {
+    panel.photos = await db.orderPhotos(panel.orderId);
+    panel.failed = false;
+    if (panel.photos.length) photoCounts.set(panel.orderId, panel.photos.length);
+    else photoCounts.delete(panel.orderId);
+  } catch {
+    panel.photos = [];
+    panel.failed = true;
+  }
+  if (photosPanel !== panel) return;
+  renderPhotos();
+}
+
+async function changeOrderPhotos(orderId, change) {
+  if (busyPhotos.has(orderId)) return;
+  busyPhotos.add(orderId);
+  renderPhotos();
+  try {
+    await change();
+  } catch {
+    C.toast(tr('ord.photoError'));
+  } finally {
+    busyPhotos.delete(orderId);
+    if (photosPanel?.orderId === orderId) await loadOrderPhotos(photosPanel);
+  }
+}
+
+async function downloadOrderPhoto(orderId, photo) {
+  try {
+    const blob = await db.orderPhotoGet(orderId, photo.id);
+    if (!blob) throw new Error('Missing photo');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = photo.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch {
+    C.toast(tr('ord.photoError'));
+  }
+}
+
+async function renderViewer() {
+  if (!viewer || photosPanel?.orderId !== viewer.orderId || !photosPanel.photos?.length) {
+    closeViewer();
+    return;
+  }
+  const photos = photosPanel.photos;
+  viewer.index = Math.max(0, Math.min(viewer.index, photos.length - 1));
+  const photo = photos[viewer.index];
+  const url = await getPhotoUrl(viewer.orderId, photo.id).catch(() => '');
+  if (!url) { C.toast(tr('ord.photoError')); closeViewer(); return; }
+  if (!viewer || viewer.orderId !== photosPanel.orderId) return;
+  const { esc } = C;
+  let el = document.getElementById('ord-photo-lightbox');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'ord-photo-lightbox';
+    el.className = 'order-photo-lightbox';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.addEventListener('click', e => {
+      if (e.target === el) closeViewer();
+    });
+    document.body.appendChild(el);
+  }
+  const multi = photos.length > 1;
+  el.innerHTML = `<div class="order-photo-lb-top">
+      <span class="order-photo-lb-title">${esc(photo.name)} <small>(${viewer.index + 1}/${photos.length} · ${fmtSize(photo.size)})</small></span>
+      <div class="row">
+        <button type="button" class="btn" data-act="ord-photo-download" data-k="${esc(photo.id)}" aria-label="${tr('ord.photoDownload')}">${ico('download', { size: 16 })}</button>
+        <button type="button" class="btn" data-act="ord-photo-close" aria-label="${tr('ord.photoClose')}">${ico('close', { size: 16 })}</button>
+      </div>
+    </div>
+    <div class="order-photo-lb-stage">
+      ${multi ? `<button type="button" class="btn order-photo-lb-nav" data-act="ord-photo-prev" aria-label="${tr('ord.photoPrev')}">${ico('chevron-left', { size: 22 })}</button>` : ''}
+      <img src="${url}" alt="${esc(photo.name)}">
+      ${multi ? `<button type="button" class="btn order-photo-lb-nav" data-act="ord-photo-next" aria-label="${tr('ord.photoNext')}">${ico('chevron-right', { size: 22 })}</button>` : ''}
+    </div>`;
+}
+
+addEventListener('keydown', e => {
+  if (!viewer) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
+  else if (e.key === 'ArrowLeft' && photosPanel?.photos?.length > 1) {
+    e.preventDefault();
+    viewer.index = (viewer.index - 1 + photosPanel.photos.length) % photosPanel.photos.length;
+    renderViewer();
+  } else if (e.key === 'ArrowRight' && photosPanel?.photos?.length > 1) {
+    e.preventDefault();
+    viewer.index = (viewer.index + 1) % photosPanel.photos.length;
+    renderViewer();
+  }
+});
+
+export function afterRender(active = true) {
+  if (!active || tab !== 'lookup' || !state.selected) {
+    if (photosPanel || viewer) { photosPanel = null; clearPhotoUrls(); closeViewer(); }
+    return;
+  }
+  if (!photosPanel || photosPanel.orderId !== state.selected) {
+    clearPhotoUrls();
+    closeViewer();
+    photosPanel = { orderId: state.selected, photos: null, failed: false };
+    loadOrderPhotos(photosPanel);
+  } else if (photosPanel.photos === null) {
+    loadOrderPhotos(photosPanel);
+  } else {
+    hydrateOrderPhotos(photosPanel);
+  }
+}
+
 function detail(entry, data) {
   const { order } = entry, { esc } = C;
   const linked = linkedRecords(entry, data);
@@ -284,6 +482,7 @@ function detail(entry, data) {
     ${linked.length ? `<section class="card"><h2>${tr('ord.linked')}</h2><ul class="order-links">
       ${linked.map(record => '<li><span class="tag">' + typeLabel(record.type) + '</span> ' + codeButton(record.primary) + '</li>').join('')}
     </ul></section>` : ''}
+    <section class="card" id="ord-photos">${photosInner(order.id)}</section>
     ${lineCount(order) ? lineTable(order) : ''}
   </div>`;
 }
@@ -392,6 +591,47 @@ export function onClick(action, element) {
       document.getElementById('ord-list').children[previous]?.focus();
       break;
     }
+    case 'ord-photo-pick':
+      document.getElementById('ord-photos-input')?.click();
+      break;
+    case 'ord-photo-view': {
+      const panel = photosPanel;
+      const idx = panel?.photos?.findIndex(p => p.id === value) ?? -1;
+      if (idx < 0) break;
+      viewer = { orderId: panel.orderId, index: idx };
+      renderViewer();
+      break;
+    }
+    case 'ord-photo-prev':
+      if (viewer && photosPanel?.photos?.length > 1) {
+        viewer.index = (viewer.index - 1 + photosPanel.photos.length) % photosPanel.photos.length;
+        renderViewer();
+      }
+      break;
+    case 'ord-photo-next':
+      if (viewer && photosPanel?.photos?.length > 1) {
+        viewer.index = (viewer.index + 1) % photosPanel.photos.length;
+        renderViewer();
+      }
+      break;
+    case 'ord-photo-close':
+      closeViewer();
+      break;
+    case 'ord-photo-download': {
+      const panel = photosPanel;
+      const photo = panel?.photos?.find(p => p.id === value);
+      if (photo) downloadOrderPhoto(panel.orderId, photo);
+      break;
+    }
+    case 'ord-photo-remove': {
+      const panel = photosPanel;
+      const photo = panel?.photos?.find(p => p.id === value);
+      if (!photo || !confirm(tr('ord.photoRemove'))) break;
+      if (photoUrls.has(photo.id)) { URL.revokeObjectURL(photoUrls.get(photo.id)); photoUrls.delete(photo.id); }
+      if (viewer?.orderId === panel.orderId) closeViewer();
+      changeOrderPhotos(panel.orderId, () => db.orderPhotoRemove(panel.orderId, photo.id));
+      break;
+    }
     default: return false;
   }
   return true;
@@ -413,6 +653,33 @@ export function onInput({ target }) {
 
 export function onChange({ target }) {
   if (tab === 'approved' && QUOTE.onChange({ target })) return true;
+  if (target.id === 'ord-photos-input') {
+    const orderId = state.selected;
+    const rawFiles = [...target.files];
+    target.value = '';
+    if (!orderId || !rawFiles.length) return true;
+    const valid = rawFiles.filter(file => {
+      if (!isImageFile(file)) { C.toast(tr('ord.photoNotImage', { 0: file.name })); return false; }
+      if (file.size > PHOTO_MAX) { C.toast(tr('att.big', { 0: file.name })); return false; }
+      return true;
+    });
+    if (valid.length) {
+      changeOrderPhotos(orderId, async () => {
+        const prepared = [];
+        for (const file of valid) {
+          const blob = C.shrinkImage ? await C.shrinkImage(file) : file;
+          prepared.push({
+            blob,
+            name: blob !== file ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name,
+            type: blob.type || file.type || 'image/jpeg',
+            size: blob.size,
+          });
+        }
+        await db.orderPhotosAdd(orderId, prepared);
+      });
+    }
+    return true;
+  }
   switch (target.id) {
     case 'ord-open': state.open = target.checked; break;
     case 'ord-sort': state.sort = target.value; break;
